@@ -47,6 +47,11 @@
         .chart-toggle { display: flex; gap: 6px; margin-bottom: 8px; }
         .chart-toggle div { flex: 1; text-align: center; padding: 6px; border-radius: 8px; background: var(--tg-theme-secondary-bg-color, #ddd); font-size: 13px; cursor: pointer; opacity: 0.6; }
         .chart-toggle div.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: #fff; }
+        .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--tg-theme-secondary-bg-color, #f0f0f0); padding: 16px; text-align: center; border-top: 2px solid var(--tg-theme-button-color, #3390ec); z-index: 50; }
+        .lock-banner.show { display: block; }
+        .lock-banner p { margin-bottom: 10px; font-size: 14px; }
+        .lock-banner input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 8px; text-align: center; }
+        .lock-banner button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: #3390ec; color: #fff; font-size: 15px; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -111,11 +116,13 @@
             <label>Шаблон расходов</label>
             <select id="templateSelect" onchange="applyTemplate()">
                 <option value="">— Выберите профессию —</option>
-                <option value="artist">Художник</option>
-                <option value="candlemaker">Свечевар</option>
-                <option value="jewelry">Мастер по бижутерии</option>
-                <option value="carpenter">Столяр</option>
-                <option value="blacksmith">Кузнец</option>
+                <option value="artist">Художественная мастерская</option>
+                <option value="candlemaker">Свечная мастерская</option>
+                <option value="jewelry">Ювелирная студия</option>
+                <option value="carpenter">Столярная мастерская</option>
+                <option value="blacksmith">Кузнечная мастерская</option>
+                <option value="leather">Кожевенная мастерская</option>
+                <option value="ceramics">Студия керамики</option>
                 <option value="custom">Своя подборка</option>
             </select>
             <div id="catList" class="cat-list"></div>
@@ -125,24 +132,36 @@
         </div>
     </div>
 
+    <div class="lock-banner" id="lockBanner">
+        <p>⏰ Пробный период (10 дней) закончился.</p>
+        <p>Введите промокод или оформите подписку в боте.</p>
+        <input type="text" id="promoInput" placeholder="Промокод">
+        <button onclick="applyPromo()">Применить</button>
+    </div>
+
     <script>
         const tg = window.Telegram.WebApp;
         tg.ready();
         tg.expand();
 
+        // === Состояние ===
         let currentTab = 'expense';
         let currentPeriod = 'today';
         let chartMode = 'month';
 
+        // === Шаблоны расходов ===
         const templates = {
             artist: ['Краски', 'Холсты', 'Кисти', 'Мольберт', 'Растворители', 'Рамы', 'Прочее'],
             candlemaker: ['Воск', 'Фитили', 'Аромамасла', 'Формы', 'Красители', 'Баночки', 'Прочее'],
             jewelry: ['Бусины', 'Фурнитура', 'Леска', 'Инструмент', 'Упаковка', 'Прочее'],
             carpenter: ['Дерево', 'Лак', 'Клей', 'Крепёж', 'Инструмент', 'Наждачка', 'Прочее'],
             blacksmith: ['Металл', 'Уголь', 'Масло', 'Инструмент', 'Защита', 'Прочее'],
+            leather: ['Кожа', 'Нитки', 'Клей', 'Фурнитура', 'Инструмент', 'Краска', 'Прочее'],
+            ceramics: ['Глина', 'Глазурь', 'Печь', 'Инструмент', 'Краски', 'Прочее'],
             custom: ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
         };
 
+        // === Загрузка данных ===
         let data = JSON.parse(localStorage.getItem('masterData') || 'null') || {
             records: [],
             categories: {
@@ -153,6 +172,56 @@
 
         function save() { localStorage.setItem('masterData', JSON.stringify(data)); }
 
+        // === Пробный период и промокод (клиентская часть, для теста) ===
+        const TRIAL_DAYS = 10;
+        const PROMO_CODE = "HALYAVA";
+
+        let subscription = JSON.parse(localStorage.getItem('masterSubscription') || 'null') || {
+            startDate: new Date().toISOString(),
+            isPaid: false,
+            isPromoActivated: false
+        };
+
+        function saveSubscription() {
+            localStorage.setItem('masterSubscription', JSON.stringify(subscription));
+        }
+
+        function isTrialActive() {
+            if (subscription.isPaid || subscription.isPromoActivated) return true;
+            const start = new Date(subscription.startDate);
+            const now = new Date();
+            const diffDays = Math.floor((now - start) / (1000 * 60 * 60 * 24));
+            return diffDays < TRIAL_DAYS;
+        }
+
+        function applyPromo() {
+            const input = document.getElementById('promoInput');
+            const code = input.value.trim().toUpperCase();
+            if (code === PROMO_CODE) {
+                subscription.isPromoActivated = true;
+                saveSubscription();
+                document.getElementById('lockBanner').classList.remove('show');
+                document.querySelector('.card').style.display = 'block';
+                document.querySelector('.tabs').style.display = 'flex';
+                tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
+            } else {
+                tg.showAlert('Неверный промокод');
+            }
+        }
+
+        function checkAccess() {
+            if (!isTrialActive()) {
+                document.getElementById('lockBanner').classList.add('show');
+                document.querySelector('.card').style.display = 'none';
+                document.querySelector('.tabs').style.display = 'none';
+            } else {
+                document.getElementById('lockBanner').classList.remove('show');
+                document.querySelector('.card').style.display = 'block';
+                document.querySelector('.tabs').style.display = 'flex';
+            }
+        }
+
+        // === Вкладки ===
         function switchTab(tab) {
             currentTab = tab;
             document.getElementById('tabExpense').classList.toggle('active', tab === 'expense');
@@ -161,6 +230,7 @@
             render();
         }
 
+        // === Периоды ===
         function setPeriod(p) {
             currentPeriod = p;
             document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -177,6 +247,7 @@
             return new Date(0);
         }
 
+        // === Категории ===
         function renderCategories() {
             const sel = document.getElementById('category');
             sel.innerHTML = '';
@@ -231,7 +302,13 @@
             tg.showAlert('Категории обновлены. Можно добавить свои.');
         }
 
+        // === Добавление записи ===
         document.getElementById('addBtn').addEventListener('click', () => {
+            if (!isTrialActive()) {
+                tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
+                return;
+            }
+
             const amountInput = document.getElementById('amount');
             const dateInput = document.getElementById('dateInput');
             const category = document.getElementById('category').value;
@@ -265,6 +342,7 @@
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         });
 
+        // === Отрисовка ===
         function render() {
             const start = getPeriodStart();
             const filtered = data.records.filter(r => new Date(r.date) >= start);
@@ -313,6 +391,7 @@
             if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
         }
 
+        // === График ===
         function toggleChart() {
             const block = document.getElementById('chartBlock');
             const isHidden = block.style.display === 'none' || block.style.display === '';
@@ -400,7 +479,9 @@
             if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
         });
 
+        // === Инициализация ===
         renderCategories();
+        checkAccess();
         render();
     </script>
 </body>
