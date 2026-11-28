@@ -51,6 +51,26 @@ async def main():
 
     # 2. Регистрируем обработчики
     @dp.message(F.text == "/start")
+    @dp.message(F.web_app_data)
+async def web_app_data(message: types.Message):
+    uid = str(message.from_user.id)
+    user = data["users"].get(uid)
+    if not user:
+        await message.answer("Сначала отправьте /start")
+        return
+    
+    try:
+        payload = json.loads(message.web_app_data.data)
+        if payload.get("action") == "promo":
+            code = payload.get("code", "").upper()
+            if code == PROMO_CODE:
+                user["promo"] = True
+                save_data(data)
+                await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
+            else:
+                await message.answer("❌ Неверный промокод.")
+    except Exception as e:
+        await message.answer(f"Ошибка обработки данных: {e}")
     async def start(message: types.Message):
         uid = str(message.from_user.id)
         if uid not in data["users"]:
