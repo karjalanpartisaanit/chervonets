@@ -167,3 +167,7 @@ async def start(message: types.Message):
         f"Вы можете оплатить подписку за {PRICE_STARS} Stars или ввести промокод.",
         reply_markup=keyboard
     )
+    import os
+token = os.environ.get("BOT_TOKEN")
+print(f"Token length: {len(token) if token else 0}")
+print(f"Has spaces: {' ' in token if token else 'N/A'}")
