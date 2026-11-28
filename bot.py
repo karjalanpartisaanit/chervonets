@@ -127,3 +127,43 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+@dp.message(F.text == "/start")
+async def start(message: types.Message):
+    uid = str(message.from_user.id)
+    if uid not in data["users"]:
+        data["users"][uid] = {
+            "registered_at": datetime.now().isoformat(),
+            "paid_until": None,
+            "promo": False
+        }
+        save_data(data)
+    
+    user = data["users"][uid]
+    access = has_access(user)
+    
+    # Считаем, сколько дней осталось
+    if user.get("promo"):
+        status_text = "✅ У вас пожизненный доступ (промокод)."
+    elif user.get("paid_until") and datetime.fromisoformat(user["paid_until"]) > datetime.now():
+        days_left = (datetime.fromisoformat(user["paid_until"]) - datetime.now()).days
+        status_text = f"✅ Подписка активна. Осталось {days_left} дн."
+    else:
+        reg_date = datetime.fromisoformat(user["registered_at"])
+        days_passed = (datetime.now() - reg_date).days
+        days_left = TRIAL_DAYS - days_passed
+        if days_left > 0:
+            status_text = f"🎁 Пробный период: осталось {days_left} дн. из {TRIAL_DAYS}."
+        else:
+            status_text = "⏰ Пробный период закончился. Оформите подписку или введите промокод."
+    
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
+        [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars/мес)", callback_data="pay")]
+    ])
+    
+    await message.answer(
+        f"{status_text}\n\n"
+        f"После окончания пробного периода доступ к добавлению записей будет закрыт. "
+        f"Вы можете оплатить подписку за {PRICE_STARS} Stars или ввести промокод.",
+        reply_markup=keyboard
+    )
