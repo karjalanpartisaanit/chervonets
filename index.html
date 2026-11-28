@@ -484,5 +484,22 @@
         checkAccess();
         render();
     </script>
+    function applyPromo() {
+    const input = document.getElementById('promoInput');
+    const code = input.value.trim().toUpperCase();
+    
+    if (!code) {
+        tg.showAlert('Введите промокод');
+        return;
+    }
+    
+    // Отправляем промокод боту через Telegram WebApp API
+    if (tg.sendData) {
+        tg.sendData(JSON.stringify({ action: 'promo', code: code }));
+        tg.showAlert('Промокод отправлен. Проверьте ответ в чате с ботом.');
+    } else {
+        tg.showAlert('Ваша версия Telegram не поддерживает отправку данных. Введите промокод в чате с ботом.');
+    }
+}
 </body>
 </html>
