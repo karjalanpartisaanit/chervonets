@@ -51,26 +51,6 @@ async def main():
 
     # 2. Регистрируем обработчики
     @dp.message(F.text == "/start")
-    @dp.message(F.web_app_data)
-async def web_app_data(message: types.Message):
-    uid = str(message.from_user.id)
-    user = data["users"].get(uid)
-    if not user:
-        await message.answer("Сначала отправьте /start")
-        return
-    
-    try:
-        payload = json.loads(message.web_app_data.data)
-        if payload.get("action") == "promo":
-            code = payload.get("code", "").upper()
-            if code == PROMO_CODE:
-                user["promo"] = True
-                save_data(data)
-                await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
-            else:
-                await message.answer("❌ Неверный промокод.")
-    except Exception as e:
-        await message.answer(f"Ошибка обработки данных: {e}")
     async def start(message: types.Message):
         uid = str(message.from_user.id)
         if uid not in data["users"]:
@@ -80,10 +60,9 @@ async def web_app_data(message: types.Message):
                 "promo": False
             }
             save_data(data)
-        
+
         user = data["users"][uid]
-        access = has_access(user)
-        
+
         # Формируем текст статуса
         if user.get("promo"):
             status_text = "✅ У вас пожизненный доступ (промокод)."
@@ -98,12 +77,12 @@ async def web_app_data(message: types.Message):
                 status_text = f"🎁 Пробный период: осталось {days_left} дн. из {TRIAL_DAYS}."
             else:
                 status_text = "⏰ Пробный период закончился. Оформите подписку или введите промокод."
-        
+
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
             [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars/мес)", callback_data="pay")]
         ])
-        
+
         await message.answer(
             f"{status_text}\n\n"
             f"После окончания пробного периода доступ к добавлению записей будет закрыт. "
@@ -148,7 +127,27 @@ async def web_app_data(message: types.Message):
         if user:
             user["promo"] = True
             save_data(data)
-            await message.answer("✅ Промокод активирован!")
+            await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
+
+    @dp.message(F.web_app_data)
+    async def web_app_data(message: types.Message):
+        uid = str(message.from_user.id)
+        user = data["users"].get(uid)
+        if not user:
+            await message.answer("Сначала отправьте /start")
+            return
+        try:
+            payload = json.loads(message.web_app_data.data)
+            if payload.get("action") == "promo":
+                code = payload.get("code", "").upper()
+                if code == PROMO_CODE:
+                    user["promo"] = True
+                    save_data(data)
+                    await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
+                else:
+                    await message.answer("❌ Неверный промокод.")
+        except Exception as e:
+            await message.answer(f"Ошибка обработки данных: {e}")
 
     # 3. Ручной опрос (вместо start_polling)
     try:
