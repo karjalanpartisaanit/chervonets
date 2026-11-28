@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
 
-# ===== НАСТРОЙКИ (секреты берутся из переменных окружения GitHub) =====
+# ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://karjalanpartisaanit.github.io/chervonets/")
 TRIAL_DAYS = 10
@@ -18,7 +18,7 @@ if not BOT_TOKEN:
     print("ERROR: BOT_TOKEN secret is not set!")
     sys.exit(1)
 
-# ===== РАБОТА С ДАННЫМИ (JSON вместо SQLite для простоты) =====
+# ===== РАБОТА С ДАННЫМИ =====
 def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
@@ -44,11 +44,12 @@ def has_access(user):
 
 # ===== ОСНОВНАЯ ФУНКЦИЯ =====
 async def main():
+    # 1. Создаём bot и dp ДО регистрации обработчиков
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher()
     data = load_data()
 
-    # Регистрируем хендлеры (упрощённая версия)
+    # 2. Регистрируем обработчики
     @dp.message(F.text == "/start")
     async def start(message: types.Message):
         uid = str(message.from_user.id)
@@ -62,13 +63,33 @@ async def main():
         
         user = data["users"][uid]
         access = has_access(user)
-        status = "✅ Доступ активен" if access else "⏰ Пробный период закончился"
+        
+        # Формируем текст статуса
+        if user.get("promo"):
+            status_text = "✅ У вас пожизненный доступ (промокод)."
+        elif user.get("paid_until") and datetime.fromisoformat(user["paid_until"]) > datetime.now():
+            days_left = (datetime.fromisoformat(user["paid_until"]) - datetime.now()).days
+            status_text = f"✅ Подписка активна. Осталось {days_left} дн."
+        else:
+            reg_date = datetime.fromisoformat(user["registered_at"])
+            days_passed = (datetime.now() - reg_date).days
+            days_left = TRIAL_DAYS - days_passed
+            if days_left > 0:
+                status_text = f"🎁 Пробный период: осталось {days_left} дн. из {TRIAL_DAYS}."
+            else:
+                status_text = "⏰ Пробный период закончился. Оформите подписку или введите промокод."
         
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
-            [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars)", callback_data="pay")]
+            [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars/мес)", callback_data="pay")]
         ])
-        await message.answer(f"Статус: {status}", reply_markup=keyboard)
+        
+        await message.answer(
+            f"{status_text}\n\n"
+            f"После окончания пробного периода доступ к добавлению записей будет закрыт. "
+            f"Вы можете оплатить подписку за {PRICE_STARS} Stars или ввести промокод.",
+            reply_markup=keyboard
+        )
 
     @dp.callback_query(F.data == "pay")
     async def pay(callback: types.CallbackQuery):
@@ -109,7 +130,7 @@ async def main():
             save_data(data)
             await message.answer("✅ Промокод активирован!")
 
-    # ===== РУЧНОЙ ОПРОС (вместо start_polling) =====
+    # 3. Ручной опрос (вместо start_polling)
     try:
         updates = await bot.get_updates(
             offset=data["last_update_id"] + 1,
@@ -127,47 +148,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-@dp.message(F.text == "/start")
-async def start(message: types.Message):
-    uid = str(message.from_user.id)
-    if uid not in data["users"]:
-        data["users"][uid] = {
-            "registered_at": datetime.now().isoformat(),
-            "paid_until": None,
-            "promo": False
-        }
-        save_data(data)
-    
-    user = data["users"][uid]
-    access = has_access(user)
-    
-    # Считаем, сколько дней осталось
-    if user.get("promo"):
-        status_text = "✅ У вас пожизненный доступ (промокод)."
-    elif user.get("paid_until") and datetime.fromisoformat(user["paid_until"]) > datetime.now():
-        days_left = (datetime.fromisoformat(user["paid_until"]) - datetime.now()).days
-        status_text = f"✅ Подписка активна. Осталось {days_left} дн."
-    else:
-        reg_date = datetime.fromisoformat(user["registered_at"])
-        days_passed = (datetime.now() - reg_date).days
-        days_left = TRIAL_DAYS - days_passed
-        if days_left > 0:
-            status_text = f"🎁 Пробный период: осталось {days_left} дн. из {TRIAL_DAYS}."
-        else:
-            status_text = "⏰ Пробный период закончился. Оформите подписку или введите промокод."
-    
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
-        [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars/мес)", callback_data="pay")]
-    ])
-    
-    await message.answer(
-        f"{status_text}\n\n"
-        f"После окончания пробного периода доступ к добавлению записей будет закрыт. "
-        f"Вы можете оплатить подписку за {PRICE_STARS} Stars или ввести промокод.",
-        reply_markup=keyboard
-    )
-    import os
-token = os.environ.get("BOT_TOKEN")
-print(f"Token length: {len(token) if token else 0}")
-print(f"Has spaces: {' ' in token if token else 'N/A'}")
