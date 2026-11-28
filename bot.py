@@ -2,9 +2,11 @@ import asyncio
 import json
 import os
 import sys
+import csv
+import io
 from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, types, F
-from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
+from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery, BufferedInputFile
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
@@ -23,7 +25,7 @@ def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    return {"users": {}, "last_update_id": 0}
+    return {"users": {}, "records": {}, "last_update_id": 0}
 
 def save_data(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f:
@@ -44,12 +46,10 @@ def has_access(user):
 
 # ===== ОСНОВНАЯ ФУНКЦИЯ =====
 async def main():
-    # 1. Создаём bot и dp ДО регистрации обработчиков
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher()
     data = load_data()
 
-    # 2. Регистрируем обработчики
     @dp.message(F.text == "/start")
     async def start(message: types.Message):
         uid = str(message.from_user.id)
@@ -63,7 +63,6 @@ async def main():
 
         user = data["users"][uid]
 
-        # Формируем текст статуса
         if user.get("promo"):
             status_text = "✅ У вас пожизненный доступ (промокод)."
         elif user.get("paid_until") and datetime.fromisoformat(user["paid_until"]) > datetime.now():
@@ -129,27 +128,73 @@ async def main():
             save_data(data)
             await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
 
+    # ===== НОВОЕ: Приём данных из Mini App =====
     @dp.message(F.web_app_data)
     async def web_app_data(message: types.Message):
         uid = str(message.from_user.id)
-        user = data["users"].get(uid)
-        if not user:
+        if uid not in data["users"]:
             await message.answer("Сначала отправьте /start")
             return
         try:
             payload = json.loads(message.web_app_data.data)
-            if payload.get("action") == "promo":
+            action = payload.get("action")
+
+            if action == "promo":
                 code = payload.get("code", "").upper()
                 if code == PROMO_CODE:
-                    user["promo"] = True
+                    data["users"][uid]["promo"] = True
                     save_data(data)
                     await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
                 else:
                     await message.answer("❌ Неверный промокод.")
+
+            elif action == "save_record":
+                record = payload.get("record")
+                if record:
+                    if uid not in data["records"]:
+                        data["records"][uid] = []
+                    data["records"][uid].append(record)
+                    save_data(data)
+                    # Не отвечаем, чтобы не спамить
+
+            elif action == "delete_record":
+                record_id = payload.get("record_id")
+                if record_id and uid in data["records"]:
+                    data["records"][uid] = [r for r in data["records"][uid] if r["id"] != record_id]
+                    save_data(data)
+
+            elif action == "get_records":
+                records = data["records"].get(uid, [])
+                # Отправляем данные обратно в Mini App через сообщение
+                # Mini App прочитает это через Telegram.WebApp.sendData? Нет, так нельзя.
+                # Вместо этого используем inline-кнопку или просто сохраняем в data.json
+                # и Mini App запрашивает при следующем открытии.
+                await message.answer(f"У вас {len(records)} записей. Данные сохранены на сервере.")
+
         except Exception as e:
             await message.answer(f"Ошибка обработки данных: {e}")
 
-    # 3. Ручной опрос (вместо start_polling)
+    # ===== НОВОЕ: Экспорт в CSV =====
+    @dp.message(F.text == "/export")
+    async def export_csv(message: types.Message):
+        uid = str(message.from_user.id)
+        records = data["records"].get(uid, [])
+        if not records:
+            await message.answer("Нет записей для экспорта.")
+            return
+
+        output = io.StringIO()
+        writer = csv.writer(output, delimiter=';')
+        writer.writerow(["Дата", "Тип", "Категория", "Сумма", "Комментарий"])
+        for r in records:
+            d = datetime.fromisoformat(r["date"]).strftime("%d.%m.%Y")
+            writer.writerow([d, r["type"], r["category"], r["amount"], r.get("comment", "")])
+
+        csv_bytes = output.getvalue().encode('utf-8-sig')
+        file = BufferedInputFile(csv_bytes, filename=f"records_{datetime.now().strftime('%Y%m%d')}.csv")
+        await message.answer_document(file, caption="Ваши записи в CSV")
+
+    # ===== Ручной опрос =====
     try:
         updates = await bot.get_updates(
             offset=data["last_update_id"] + 1,
