@@ -1,4 +1,10 @@
 {
-  "users": {},
-  "last_update_id": 0
+  "users": {
+    "1639422726": {
+      "registered_at": "2026-11-28T19:39:13.133806",
+      "paid_until": null,
+      "promo": false
+    }
+  },
+  "last_update_id": 19130888
 }
