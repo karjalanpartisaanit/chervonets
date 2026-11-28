@@ -5,20 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Учёт для мастеров</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-        body { background: var(--tg-theme-bg-color, #ffffff); color: var(--tg-theme-text-color, #000000); padding: 12px; padding-bottom: 80px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--tg-theme-bg-color, #ffffff); color: var(--tg-theme-text-color, #000000); padding: 12px; padding-bottom: 80px; font-size: 15px; }
         .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
         .tab { flex: 1; padding: 10px; text-align: center; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); font-size: 15px; font-weight: 600; cursor: pointer; opacity: 0.6; }
         .tab.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: var(--tg-theme-button-text-color, #fff); }
         .card { background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-        label { display: block; font-size: 12px; opacity: 0.7; margin-bottom: 4px; }
-        input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 15px; margin-bottom: 8px; }
-        button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--tg-theme-button-color, #3390ec); color: var(--tg-theme-button-text-color, #fff); font-size: 15px; font-weight: 600; cursor: pointer; }
+        label { display: block; font-size: 12px; opacity: 0.7; margin-bottom: 4px; font-weight: 500; }
+        input, select, textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 15px; margin-bottom: 8px; font-family: inherit; }
+        textarea { resize: vertical; min-height: 60px; }
+        button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--tg-theme-button-color, #3390ec); color: var(--tg-theme-button-text-color, #fff); font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
         button:active { opacity: 0.8; }
         .btn-secondary { background: var(--tg-theme-secondary-bg-color, #ccc); color: var(--tg-theme-text-color, #000); margin-top: 6px; }
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 13px; border-radius: 8px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); text-align: center; cursor: pointer; opacity: 0.6; }
+        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 13px; border-radius: 8px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); text-align: center; cursor: pointer; opacity: 0.6; font-weight: 500; }
         .filter-btn.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: #fff; }
         .summary { display: flex; gap: 8px; margin-bottom: 12px; }
         .sum-box { flex: 1; padding: 10px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); text-align: center; }
@@ -26,11 +30,12 @@
         .sum-box .value { font-size: 18px; font-weight: 700; margin-top: 2px; }
         .income { color: #2ecc71; }
         .expense { color: #e74c3c; }
-        .item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); margin-bottom: 6px; }
+        .item { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); margin-bottom: 6px; }
         .item-info { flex: 1; }
         .item-cat { font-size: 14px; font-weight: 600; }
-        .item-date { font-size: 11px; opacity: 0.6; }
-        .item-amount { font-size: 15px; font-weight: 700; }
+        .item-comment { font-size: 12px; opacity: 0.7; margin-top: 2px; font-style: italic; }
+        .item-date { font-size: 11px; opacity: 0.6; margin-top: 2px; }
+        .item-amount { font-size: 15px; font-weight: 700; white-space: nowrap; margin-left: 8px; }
         .item-amount.income { color: #2ecc71; }
         .item-amount.expense { color: #e74c3c; }
         .del-btn { background: transparent; border: none; font-size: 18px; color: #e74c3c; cursor: pointer; padding: 4px 8px; }
@@ -65,6 +70,8 @@
         <input type="number" id="amount" placeholder="0" inputmode="decimal">
         <label>Категория</label>
         <select id="category"></select>
+        <label>Комментарий (необязательно)</label>
+        <textarea id="comment" placeholder="Например: купил холст 40x50"></textarea>
         <label>Дата (ДД.ММ.ГГ) — необязательно</label>
         <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
         <button id="addBtn">Добавить</button>
@@ -116,14 +123,14 @@
             <label>Шаблон расходов</label>
             <select id="templateSelect" onchange="applyTemplate()">
                 <option value="">— Выберите профессию —</option>
-                <option value="artist">Художественная мастерская</option>
-                <option value="candlemaker">Свечная мастерская</option>
-                <option value="jewelry">Ювелирная студия</option>
-                <option value="carpenter">Столярная мастерская</option>
-                <option value="blacksmith">Кузнечная мастерская</option>
-                <option value="leather">Кожевенная мастерская</option>
-                <option value="ceramics">Студия керамики</option>
-                <option value="custom">Своя подборка</option>
+                <option value="artist">🎨 Художественная мастерская</option>
+                <option value="candlemaker">🕯️ Свечная мастерская</option>
+                <option value="jewelry">💎 Ювелирная студия</option>
+                <option value="carpenter">🪵 Столярная мастерская</option>
+                <option value="blacksmith">⚒️ Кузнечная мастерская</option>
+                <option value="leather">👜 Кожевенная мастерская</option>
+                <option value="ceramics">🏺 Студия керамики</option>
+                <option value="custom">📦 Своя подборка</option>
             </select>
             <div id="catList" class="cat-list"></div>
             <input type="text" id="newCat" placeholder="Новая категория">
@@ -144,35 +151,32 @@
         tg.ready();
         tg.expand();
 
-        // === Состояние ===
         let currentTab = 'expense';
         let currentPeriod = 'today';
         let chartMode = 'month';
 
-        // === Шаблоны расходов ===
+        // Шаблоны с эмодзи
         const templates = {
-            artist: ['Краски', 'Холсты', 'Кисти', 'Мольберт', 'Растворители', 'Рамы', 'Прочее'],
-            candlemaker: ['Воск', 'Фитили', 'Аромамасла', 'Формы', 'Красители', 'Баночки', 'Прочее'],
-            jewelry: ['Бусины', 'Фурнитура', 'Леска', 'Инструмент', 'Упаковка', 'Прочее'],
-            carpenter: ['Дерево', 'Лак', 'Клей', 'Крепёж', 'Инструмент', 'Наждачка', 'Прочее'],
-            blacksmith: ['Металл', 'Уголь', 'Масло', 'Инструмент', 'Защита', 'Прочее'],
-            leather: ['Кожа', 'Нитки', 'Клей', 'Фурнитура', 'Инструмент', 'Краска', 'Прочее'],
-            ceramics: ['Глина', 'Глазурь', 'Печь', 'Инструмент', 'Краски', 'Прочее'],
-            custom: ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
+            artist: ['🎨 Краски', '🖼️ Холсты', '🖌️ Кисти', '🪜 Мольберт', '🧪 Растворители', '🖼️ Рамы', '📦 Прочее'],
+            candlemaker: ['🕯️ Воск', '🧵 Фитили', '🌸 Аромамасла', '🧁 Формы', '🎨 Красители', '🫙 Баночки', '📦 Прочее'],
+            jewelry: ['💎 Бусины', '🔗 Фурнитура', '🧵 Леска', '🛠️ Инструмент', '📦 Упаковка', '📦 Прочее'],
+            carpenter: ['🪵 Дерево', '🧴 Лак', '🧴 Клей', '🔩 Крепёж', '🛠️ Инструмент', '🧻 Наждачка', '📦 Прочее'],
+            blacksmith: ['⚙️ Металл', '🔥 Уголь', '🛢️ Масло', '🛠️ Инструмент', '🦺 Защита', '📦 Прочее'],
+            leather: ['👜 Кожа', '🧵 Нитки', '🧴 Клей', '🔗 Фурнитура', '🛠️ Инструмент', '🎨 Краска', '📦 Прочее'],
+            ceramics: ['🏺 Глина', '✨ Глазурь', '🔥 Печь', '🛠️ Инструмент', '🎨 Краски', '📦 Прочее'],
+            custom: ['📦 Материалы', '🛠️ Инструмент', '🏠 Аренда', '🚚 Транспорт', '📢 Реклама', '📦 Прочее']
         };
 
-        // === Загрузка данных ===
         let data = JSON.parse(localStorage.getItem('masterData') || 'null') || {
             records: [],
             categories: {
                 expense: templates.custom.slice(),
-                income: ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
+                income: ['💰 Заказ', '💵 Аванс', '🛍️ Продажа изделия', '📦 Прочее']
             }
         };
 
         function save() { localStorage.setItem('masterData', JSON.stringify(data)); }
 
-        // === Пробный период и промокод (клиентская часть, для теста) ===
         const TRIAL_DAYS = 10;
         const PROMO_CODE = "HALYAVA";
 
@@ -221,7 +225,6 @@
             }
         }
 
-        // === Вкладки ===
         function switchTab(tab) {
             currentTab = tab;
             document.getElementById('tabExpense').classList.toggle('active', tab === 'expense');
@@ -230,7 +233,6 @@
             render();
         }
 
-        // === Периоды ===
         function setPeriod(p) {
             currentPeriod = p;
             document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -247,7 +249,6 @@
             return new Date(0);
         }
 
-        // === Категории ===
         function renderCategories() {
             const sel = document.getElementById('category');
             sel.innerHTML = '';
@@ -302,7 +303,6 @@
             tg.showAlert('Категории обновлены. Можно добавить свои.');
         }
 
-        // === Добавление записи ===
         document.getElementById('addBtn').addEventListener('click', () => {
             if (!isTrialActive()) {
                 tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
@@ -310,6 +310,7 @@
             }
 
             const amountInput = document.getElementById('amount');
+            const commentInput = document.getElementById('comment');
             const dateInput = document.getElementById('dateInput');
             const category = document.getElementById('category').value;
             const amount = parseFloat(amountInput.value);
@@ -333,16 +334,17 @@
                 type: currentTab,
                 amount: amount,
                 category: category,
+                comment: commentInput.value.trim(),
                 date: date.toISOString()
             });
             save();
             amountInput.value = '';
+            commentInput.value = '';
             dateInput.value = '';
             render();
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         });
 
-        // === Отрисовка ===
         function render() {
             const start = getPeriodStart();
             const filtered = data.records.filter(r => new Date(r.date) >= start);
@@ -369,9 +371,11 @@
                     div.className = 'item';
                     const d = new Date(r.date);
                     const dateStr = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                    const commentHtml = r.comment ? `<div class="item-comment">${r.comment}</div>` : '';
                     div.innerHTML = `
                         <div class="item-info">
                             <div class="item-cat">${r.category}</div>
+                            ${commentHtml}
                             <div class="item-date">${dateStr}</div>
                         </div>
                         <div class="item-amount ${r.type}">${r.type === 'income' ? '+' : '-'}${r.amount.toLocaleString('ru-RU')} ₽</div>
@@ -391,7 +395,6 @@
             if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
         }
 
-        // === График ===
         function toggleChart() {
             const block = document.getElementById('chartBlock');
             const isHidden = block.style.display === 'none' || block.style.display === '';
@@ -437,7 +440,7 @@
             const { keys, map } = getAggregated();
             if (keys.length === 0) {
                 ctx.fillStyle = '#888';
-                ctx.font = '14px sans-serif';
+                ctx.font = '14px Inter, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText('Нет данных для графика', rect.width / 2, rect.height / 2);
                 return;
@@ -461,13 +464,13 @@
                 ctx.fillRect(x + 2, pad.top + h - expH, barW, expH);
 
                 ctx.fillStyle = getComputedStyle(document.body).color;
-                ctx.font = '10px sans-serif';
+                ctx.font = '10px Inter, sans-serif';
                 ctx.textAlign = 'center';
                 const label = chartMode === 'month' ? k.split('-')[1] + '.' + k.split('-')[0].slice(2) : k;
                 ctx.fillText(label, x, pad.top + h + 15);
             });
 
-            ctx.font = '11px sans-serif';
+            ctx.font = '11px Inter, sans-serif';
             ctx.textAlign = 'left';
             ctx.fillStyle = '#2ecc71';
             ctx.fillText('■ Доходы', pad.left, 12);
@@ -479,27 +482,9 @@
             if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
         });
 
-        // === Инициализация ===
         renderCategories();
         checkAccess();
         render();
     </script>
-    function applyPromo() {
-    const input = document.getElementById('promoInput');
-    const code = input.value.trim().toUpperCase();
-    
-    if (!code) {
-        tg.showAlert('Введите промокод');
-        return;
-    }
-    
-    // Отправляем промокод боту через Telegram WebApp API
-    if (tg.sendData) {
-        tg.sendData(JSON.stringify({ action: 'promo', code: code }));
-        tg.showAlert('Промокод отправлен. Проверьте ответ в чате с ботом.');
-    } else {
-        tg.showAlert('Ваша версия Telegram не поддерживает отправку данных. Введите промокод в чате с ботом.');
-    }
-}
 </body>
 </html>
