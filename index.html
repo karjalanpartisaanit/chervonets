@@ -76,6 +76,7 @@
         <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
         <button id="addBtn">Добавить</button>
         <button class="btn-secondary" onclick="openCatModal()">⚙️ Управление категориями</button>
+        <button class="btn-secondary" onclick="exportCSV()">📥 Экспорт в CSV</button>
     </div>
 
     <div class="filters">
@@ -177,6 +178,13 @@
 
         function save() { localStorage.setItem('masterData', JSON.stringify(data)); }
 
+        // Отправка данных боту
+        function sendToBot(payload) {
+            if (tg.sendData) {
+                tg.sendData(JSON.stringify(payload));
+            }
+        }
+
         const TRIAL_DAYS = 10;
         const PROMO_CODE = "HALYAVA";
 
@@ -208,6 +216,7 @@
                 document.querySelector('.card').style.display = 'block';
                 document.querySelector('.tabs').style.display = 'flex';
                 tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
+                sendToBot({ action: 'promo', code: code });
             } else {
                 tg.showAlert('Неверный промокод');
             }
@@ -303,6 +312,12 @@
             tg.showAlert('Категории обновлены. Можно добавить свои.');
         }
 
+        // Экспорт CSV (через бота)
+        function exportCSV() {
+            sendToBot({ action: 'export_csv' });
+            tg.showAlert('Запрос на экспорт отправлен. Проверьте чат с ботом.');
+        }
+
         document.getElementById('addBtn').addEventListener('click', () => {
             if (!isTrialActive()) {
                 tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
@@ -329,15 +344,21 @@
                 if (isNaN(date.getTime())) { tg.showAlert('Некорректная дата'); return; }
             }
 
-            data.records.push({
+            const record = {
                 id: Date.now(),
                 type: currentTab,
                 amount: amount,
                 category: category,
                 comment: commentInput.value.trim(),
                 date: date.toISOString()
-            });
+            };
+
+            data.records.push(record);
             save();
+
+            // Отправляем запись боту для сохранения на сервере
+            sendToBot({ action: 'save_record', record: record });
+
             amountInput.value = '';
             commentInput.value = '';
             dateInput.value = '';
@@ -385,7 +406,10 @@
                     del.textContent = '✕';
                     del.onclick = () => {
                         data.records = data.records.filter(x => x.id !== r.id);
-                        save(); render(); if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
+                        save();
+                        sendToBot({ action: 'delete_record', record_id: r.id });
+                        render();
+                        if (document.getElementById('chartBlock').style.display !== 'none') drawChart();
                     };
                     div.appendChild(del);
                     list.appendChild(div);
