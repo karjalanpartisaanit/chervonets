@@ -622,4 +622,53 @@
 
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillStyle
+                ctx.fillStyle = '#2ecc71';
+                ctx.fillText('■ Доходы', pad.left, 12);
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillText('■ Расходы', pad.left + 80, 12);
+            } else {
+                const allLeads = new Set();
+                keys.forEach(k => Object.keys(map[k].leads).forEach(l => allLeads.add(l)));
+                const leadsArr = Array.from(allLeads);
+                if (leadsArr.length === 0) {
+                    ctx.fillStyle = '#888';
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Нет данных по лидам', rect.width / 2, rect.height / 2);
+                    return;
+                }
+                let maxVal = 1;
+                keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
+                const groupW = w / keys.length;
+                const barW = Math.min(groupW * 0.8 / leadsArr.length, 20);
+                const colors = ['#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#e74c3c', '#f39c12', '#2ecc71', '#34495e'];
+                keys.forEach((k, i) => {
+                    const x = pad.left + i * groupW + groupW / 2;
+                    leadsArr.forEach((l, j) => {
+                        const val = map[k].leads[l] || 0;
+                        const barH = (val / maxVal) * h;
+                        const bx = x - (leadsArr.length * barW) / 2 + j * barW;
+                        ctx.fillStyle = colors[j % colors.length];
+                        ctx.fillRect(bx, pad.top + h - barH, barW - 1, barH);
+                    });
+                });
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'left';
+                leadsArr.forEach((l, j) => {
+                    ctx.fillStyle = colors[j % colors.length];
+                    ctx.fillText('■ ' + l, pad.left + j * 70, 12);
+                });
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            if (document.getElementById('chartPage').style.display !== 'none') drawChart();
+        });
+
+        // === Инициализация ===
+        renderCategories();
+        checkAccess();
+        render();
+    </script>
+</body>
+</html>
