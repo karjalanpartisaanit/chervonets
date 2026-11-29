@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://b777959a.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
+WEB_APP_URL = "https://1f7cc809.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
@@ -150,6 +150,22 @@ async def handle_add_record(request):
         cursor.execute(
             "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+        )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_edit_record(request):
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        record = payload.get("record")
+        if not user_id or not record:
+            return web.json_response({"error": "user_id and record required"}, status=400)
+        cursor.execute(
+            "UPDATE records SET type=?, amount=?, category=?, lead=?, date=? WHERE id=? AND user_id=?",
+            (record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], record["id"], user_id)
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -357,6 +373,7 @@ async def start_http_server():
     app = web.Application(middlewares=[cors_middleware])
     app.router.add_get('/sync', handle_sync)
     app.router.add_post('/add_record', handle_add_record)
+    app.router.add_post('/edit_record', handle_edit_record)
     app.router.add_post('/delete_record', handle_delete_record)
     app.router.add_post('/save_categories', handle_save_categories)
     app.router.add_post('/add_planner', handle_add_planner)
