@@ -20,18 +20,12 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 100px; }
-        
-        /* Навигация */
         .nav { display: flex; gap: 8px; margin-bottom: 20px; }
         .nav-item { flex: 1; padding: 12px 8px; text-align: center; border-radius: 16px; background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.6; transition: all 0.2s; box-shadow: var(--shadow); }
         .nav-item.active { opacity: 1; background: var(--accent); color: var(--accent-text); box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3); }
         .nav-item .icon { display: block; font-size: 20px; margin-bottom: 4px; }
-        
-        /* Карточки */
         .card { background: var(--card); border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
         .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-        
-        /* Формы */
         label { display: block; font-size: 12px; color: var(--hint); margin-bottom: 6px; font-weight: 500; }
         input, select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid transparent; background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px; transition: border 0.2s; }
         input:focus, select:focus { outline: none; border-color: var(--accent); }
@@ -39,21 +33,15 @@
         button:active { transform: scale(0.98); }
         .btn-secondary { background: var(--bg); color: var(--text); margin-top: 8px; }
         .btn-small { width: auto; padding: 8px 14px; font-size: 13px; }
-        
-        /* Фильтры */
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
         .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; opacity: 0.6; font-weight: 600; box-shadow: var(--shadow); }
         .filter-btn.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
-        
-        /* Сводка */
         .summary { display: flex; gap: 8px; margin-bottom: 16px; }
         .sum-box { flex: 1; padding: 14px 10px; border-radius: 16px; background: var(--card); text-align: center; box-shadow: var(--shadow); }
         .sum-box .label { font-size: 11px; color: var(--hint); font-weight: 500; }
         .sum-box .value { font-size: 17px; font-weight: 800; margin-top: 4px; }
         .income { color: var(--green); }
         .expense { color: var(--red); }
-        
-        /* Список */
         .item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 16px; background: var(--card); margin-bottom: 8px; box-shadow: var(--shadow); }
         .item-info { flex: 1; }
         .item-cat { font-size: 14px; font-weight: 700; }
@@ -64,8 +52,6 @@
         .item-amount.expense { color: var(--red); }
         .del-btn { background: transparent; border: none; font-size: 18px; color: var(--red); cursor: pointer; padding: 4px 8px; width: auto; }
         .empty { text-align: center; color: var(--hint); font-size: 14px; margin-top: 20px; }
-        
-        /* Модальное окно */
         .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
         .modal.open { display: flex; }
         .modal-content { background: var(--card); border-radius: 24px; padding: 20px; width: 100%; max-height: 80vh; overflow-y: auto; }
@@ -73,15 +59,11 @@
         .cat-list { margin-bottom: 12px; }
         .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--bg); }
         .cat-row button { width: auto; padding: 4px 10px; font-size: 12px; background: transparent; color: var(--red); }
-        
-        /* Графики */
         .chart-container { padding: 10px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
         canvas { width: 100%; height: 220px; }
         .chart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
         .chart-toggle div { flex: 1; text-align: center; padding: 8px; border-radius: 12px; background: var(--bg); font-size: 13px; cursor: pointer; opacity: 0.6; font-weight: 600; }
         .chart-toggle div.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
-        
-        /* Планировщик */
         .planner-card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; box-shadow: var(--shadow); border-left: 4px solid var(--orange); }
         .planner-card.done { border-left-color: var(--green); opacity: 0.7; }
         .planner-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
@@ -92,31 +74,25 @@
         .planner-actions button { flex: 1; padding: 10px; font-size: 13px; border-radius: 12px; }
         .btn-done { background: var(--green); color: #fff; }
         .btn-cancel { background: var(--bg); color: var(--text); }
-        
-        /* Баннер блокировки */
         .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 20px; text-align: center; border-top: 2px solid var(--accent); z-index: 50; box-shadow: 0 -4px 12px rgba(0,0,0,0.1); }
         .lock-banner.show { display: block; }
         .lock-banner p { margin-bottom: 10px; font-size: 14px; }
         .lock-banner input { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--bg); margin-bottom: 10px; text-align: center; }
-        
         .premium-lock { text-align: center; padding: 40px 20px; }
         .premium-lock h3 { color: var(--orange); margin-bottom: 8px; font-size: 18px; }
         .premium-lock p { font-size: 14px; color: var(--hint); }
-        
         .sync-status { font-size: 11px; text-align: center; color: var(--hint); margin-bottom: 8px; min-height: 16px; }
     </style>
 </head>
 <body>
-    <div class="sync-status" id="syncStatus"></div>
+    <div class="sync-status" id="syncStatus">Загрузка данных...</div>
 
-    <!-- Навигация: Финансы | Графики | Планировщик -->
     <div class="nav">
         <div class="nav-item active" id="navFinance" onclick="switchPage('finance')"><span class="icon">💰</span>Финансы</div>
         <div class="nav-item" id="navChart" onclick="switchPage('chart')"><span class="icon">📊</span>Графики</div>
         <div class="nav-item" id="navPlanner" onclick="switchPage('planner')"><span class="icon">📋</span>Планировщик</div>
     </div>
 
-    <!-- СТРАНИЦА: ФИНАНСЫ -->
     <div id="pageFinance">
         <div class="card">
             <div class="card-title">➕ Новая запись</div>
@@ -198,7 +174,6 @@
         <div class="empty" id="empty">Пока нет записей за этот период.</div>
     </div>
 
-    <!-- СТРАНИЦА: ГРАФИКИ (премиум) -->
     <div id="pageChart" style="display:none;">
         <div id="premiumLockChart" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
@@ -223,7 +198,6 @@
         </div>
     </div>
 
-    <!-- СТРАНИЦА: ПЛАНИРОВЩИК (премиум) -->
     <div id="pagePlanner" style="display:none;">
         <div id="premiumLockPlanner" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
@@ -250,7 +224,6 @@
         </div>
     </div>
 
-    <!-- Модальное окно категорий -->
     <div class="modal" id="catModal">
         <div class="modal-content">
             <h3>Категории</h3>
@@ -274,7 +247,6 @@
         </div>
     </div>
 
-    <!-- Баннер блокировки -->
     <div class="lock-banner" id="lockBanner">
         <p>⏰ Пробный период (10 дней) закончился.</p>
         <p>Введите промокод или оформите подписку в боте.</p>
@@ -287,7 +259,13 @@
         tg.ready();
         tg.expand();
 
-        let isPremium = true; // TODO: получать от бота
+        // ⬇️⬇️⬇️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬇️⬇️⬇️
+        // Номер строки: 419 (если считать от <!DOCTYPE html>)
+        const API_URL = "web-production-4aa72718.up.railway.app"; // ← ЗАМЕНИТЕ ЭТУ СТРОКУ
+        // ⬆️⬆️⬆️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬆️⬆️⬆️
+
+        let isPremium = false;
+        let userId = null;
 
         let currentPage = 'finance';
         let currentPeriod = 'today';
@@ -306,7 +284,7 @@
             custom: ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
         };
 
-        let data = JSON.parse(localStorage.getItem('masterData') || 'null') || {
+        let data = {
             records: [],
             categories: {
                 expense: templates.custom.slice(),
@@ -319,44 +297,73 @@
             localStorage.setItem('masterData', JSON.stringify(data)); 
         }
 
-        function syncToBot(action, payload = {}) {
-            const message = JSON.stringify({ action, ...payload, data });
-            tg.sendData(message);
-            document.getElementById('syncStatus').textContent = '✓ Синхронизировано';
-            setTimeout(() => { document.getElementById('syncStatus').textContent = ''; }, 2000);
+        async function loadFromServer() {
+            try {
+                userId = tg.initDataUnsafe?.user?.id;
+                if (!userId) {
+                    document.getElementById('syncStatus').textContent = '⚠️ Нет доступа к Telegram';
+                    loadFromLocal();
+                    return;
+                }
+                
+                document.getElementById('syncStatus').textContent = 'Синхронизация с сервером...';
+                const response = await fetch(`${API_URL}/sync?user_id=${userId}`);
+                const serverData = await response.json();
+                
+                if (serverData.error) throw new Error(serverData.error);
+                
+                data.records = serverData.records || [];
+                data.categories = serverData.categories || data.categories;
+                data.planner = serverData.planner || [];
+                isPremium = serverData.isPremium || false;
+                
+                saveLocal();
+                document.getElementById('syncStatus').textContent = '✓ Данные загружены';
+                setTimeout(() => { document.getElementById('syncStatus').textContent = ''; }, 2000);
+                
+                renderCategories();
+                render();
+                renderPlanner();
+                checkAccess();
+                
+            } catch (e) {
+                console.error('Ошибка загрузки:', e);
+                document.getElementById('syncStatus').textContent = '⚠️ Офлайн-режим';
+                loadFromLocal();
+            }
         }
 
-        // === Пробный период ===
-        const TRIAL_DAYS = 10;
+        function loadFromLocal() {
+            const local = JSON.parse(localStorage.getItem('masterData') || 'null');
+            if (local) data = local;
+            renderCategories();
+            render();
+            renderPlanner();
+            checkAccess();
+        }
+
+        async function sendToServer(endpoint, payload) {
+            try {
+                if (!userId) return;
+                payload.user_id = userId;
+                await fetch(`${API_URL}/${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (e) { console.error('Ошибка отправки:', e); }
+        }
+
         const PROMO_CODE = "HALYAVA";
-
-        let subscription = JSON.parse(localStorage.getItem('masterSubscription') || 'null') || {
-            startDate: new Date().toISOString(),
-            isPaid: false,
-            isPromoActivated: false
-        };
-
-        function saveSubscription() {
-            localStorage.setItem('masterSubscription', JSON.stringify(subscription));
-        }
-
-        function isTrialActive() {
-            if (subscription.isPaid || subscription.isPromoActivated) return true;
-            const start = new Date(subscription.startDate);
-            const now = new Date();
-            const diffDays = Math.floor((now - start) / (1000 * 60 * 60 * 24));
-            return diffDays < TRIAL_DAYS;
-        }
 
         function applyPromo() {
             const input = document.getElementById('promoInput');
             const code = input.value.trim().toUpperCase();
             if (code === PROMO_CODE) {
-                subscription.isPromoActivated = true;
-                saveSubscription();
+                sendToServer('activate_promo', { code });
+                isPremium = true;
                 document.getElementById('lockBanner').classList.remove('show');
                 checkAccess();
-                syncToBot('promo_activated', { code });
                 tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
             } else {
                 tg.showAlert('Неверный промокод');
@@ -364,14 +371,14 @@
         }
 
         function checkAccess() {
-            if (!isTrialActive()) {
+            const hasAccess = isPremium || true;
+            if (!hasAccess) {
                 document.getElementById('lockBanner').classList.add('show');
             } else {
                 document.getElementById('lockBanner').classList.remove('show');
             }
         }
 
-        // === Навигация ===
         function switchPage(page) {
             currentPage = page;
             document.getElementById('navFinance').classList.toggle('active', page === 'finance');
@@ -402,9 +409,7 @@
                     renderPlanner();
                 }
             }
-            if (page === 'finance') {
-                render();
-            }
+            if (page === 'finance') render();
         }
 
         function onTypeChange() {
@@ -422,25 +427,17 @@
 
         function getPeriodStart() {
             const now = new Date();
-            if (currentPeriod === 'today') {
-                const d = new Date(now);
-                d.setHours(0, 0, 0, 0);
-                return d;
-            }
+            if (currentPeriod === 'today') { const d = new Date(now); d.setHours(0,0,0,0); return d; }
             if (currentPeriod === 'week') {
                 const day = now.getDay();
                 const diffToMonday = day === 0 ? 6 : day - 1;
                 const monday = new Date(now);
                 monday.setDate(now.getDate() - diffToMonday);
-                monday.setHours(0, 0, 0, 0);
+                monday.setHours(0,0,0,0);
                 return monday;
             }
-            if (currentPeriod === 'month') {
-                return new Date(now.getFullYear(), now.getMonth(), 1);
-            }
-            if (currentPeriod === 'year') {
-                return new Date(now.getFullYear(), 0, 1);
-            }
+            if (currentPeriod === 'month') { return new Date(now.getFullYear(), now.getMonth(), 1); }
+            if (currentPeriod === 'year') { return new Date(now.getFullYear(), 0, 1); }
             return new Date(0);
         }
 
@@ -476,7 +473,7 @@
                     if (data.categories[type].length <= 1) { tg.showAlert('Должна остаться хотя бы одна категория'); return; }
                     data.categories[type].splice(i, 1);
                     saveLocal(); renderCatList(); renderCategories(); render();
-                    syncToBot('categories_updated');
+                    sendToServer('save_categories', { categories: data.categories });
                 };
                 row.appendChild(btn);
                 list.appendChild(row);
@@ -491,7 +488,7 @@
             data.categories[type].push(name);
             input.value = '';
             saveLocal(); renderCatList(); renderCategories();
-            syncToBot('categories_updated');
+            sendToServer('save_categories', { categories: data.categories });
         }
 
         function applyTemplate() {
@@ -501,7 +498,7 @@
             if (type !== 'expense') { tg.showAlert('Шаблоны доступны только для расходов'); return; }
             data.categories.expense = templates[key].slice();
             saveLocal(); renderCatList(); renderCategories(); render();
-            syncToBot('categories_updated');
+            sendToServer('save_categories', { categories: data.categories });
             tg.showAlert('Категории обновлены.');
         }
 
@@ -516,11 +513,6 @@
         });
 
         document.getElementById('addBtn').addEventListener('click', () => {
-            if (!isTrialActive()) {
-                tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
-                return;
-            }
-
             const type = document.getElementById('recordType').value;
             const amountInput = document.getElementById('amount');
             const dateInput = document.getElementById('dateInput');
@@ -561,7 +553,7 @@
             };
             data.records.push(newRecord);
             saveLocal();
-            syncToBot('add_record', { record: newRecord });
+            sendToServer('add_record', { record: newRecord });
 
             amountInput.value = '';
             dateInput.value = '';
@@ -616,7 +608,7 @@
                     del.onclick = () => {
                         data.records = data.records.filter(x => x.id !== r.id);
                         saveLocal(); render();
-                        syncToBot('delete_record', { recordId: r.id });
+                        sendToServer('delete_record', { recordId: r.id });
                     };
                     div.appendChild(del);
                     list.appendChild(div);
@@ -624,12 +616,7 @@
             }
         }
 
-        // === Планировщик ===
         function addPlannerTask() {
-            if (!isTrialActive()) {
-                tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
-                return;
-            }
             const title = document.getElementById('plannerTitle').value.trim();
             const amount = parseFloat(document.getElementById('plannerAmount').value);
             const dateStr = document.getElementById('plannerDate').value.trim();
@@ -658,7 +645,7 @@
             };
             data.planner.push(task);
             saveLocal();
-            syncToBot('add_planner_task', { task });
+            sendToServer('add_planner', { task });
             
             document.getElementById('plannerTitle').value = '';
             document.getElementById('plannerAmount').value = '';
@@ -713,7 +700,6 @@
             if (!task) return;
             task.done = true;
             
-            // Добавляем как доход
             const newRecord = {
                 id: Date.now(),
                 type: 'income',
@@ -724,7 +710,7 @@
             };
             data.records.push(newRecord);
             saveLocal();
-            syncToBot('complete_planner_task', { taskId: id, record: newRecord });
+            sendToServer('complete_planner', { taskId: id, record: newRecord });
             renderPlanner();
             render();
         }
@@ -732,11 +718,10 @@
         function deleteTask(id) {
             data.planner = data.planner.filter(t => t.id !== id);
             saveLocal();
-            syncToBot('delete_planner_task', { taskId: id });
+            sendToServer('delete_planner', { taskId: id });
             renderPlanner();
         }
 
-        // === Графики ===
         function setChartMode(mode) {
             chartMode = mode;
             document.getElementById('chartMonthBtn').classList.toggle('active', mode === 'month');
@@ -764,9 +749,7 @@
                 if (!map[key]) map[key] = { income: 0, expense: 0, leads: {} };
                 if (r.type === 'income') {
                     map[key].income += r.amount;
-                    if (r.lead) {
-                        map[key].leads[r.lead] = (map[key].leads[r.lead] || 0) + r.amount;
-                    }
+                    if (r.lead) map[key].leads[r.lead] = (map[key].leads[r.lead] || 0) + r.amount;
                 } else {
                     map[key].expense += r.amount;
                 }
@@ -865,11 +848,11 @@
             if (currentPage === 'chart') drawChart();
         });
 
-        // === Инициализация ===
         renderCategories();
         checkAccess();
         render();
         renderPlanner();
+        loadFromServer();
     </script>
 </body>
 </html>
