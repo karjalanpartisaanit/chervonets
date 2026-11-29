@@ -1,5 +1,6 @@
 import asyncio
 import sqlite3
+import json
 from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
@@ -9,14 +10,13 @@ from aiogram.filters import CommandStart
 BOT_TOKEN = "ВАШ_ТОКЕН"
 WEB_APP_URL = "https://karjalanpartisaanit.github.io/chervonets/"
 TRIAL_DAYS = 10
-PRICE_STARS = 100  # Цена в Stars за месяц
+PRICE_STARS = 100
 PROMO_CODE = "HALYAVA"
 
 # ===== БАЗА ДАННЫХ =====
-conn = sqlite3.connect('users.db')
+conn = sqlite3.connect('users.db', check_same_thread=False)
 cursor = conn.cursor()
 
-# Таблица пользователей
 cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY,
     registered_at TEXT,
@@ -24,9 +24,8 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     promo_activated INTEGER DEFAULT 0
 )''')
 
-# Таблица записей (доходы/расходы)
 cursor.execute('''CREATE TABLE IF NOT EXISTS records (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INTEGER PRIMARY KEY,
     user_id INTEGER,
     type TEXT,
     amount REAL,
@@ -34,6 +33,13 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     lead TEXT,
     date TEXT,
     created_at TEXT
+)''')
+
+cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
+    user_id INTEGER,
+    type TEXT,
+    name TEXT,
+    PRIMARY KEY (user_id, type, name)
 )''')
 
 conn.commit()
@@ -64,7 +70,6 @@ def has_access(user):
     return False
 
 def is_premium(user):
-    """Премиум = оплачен или промокод (пробный период не считается премиумом)"""
     if user["promo"] == 1:
         return True
     if user["paid_until"]:
@@ -72,6 +77,32 @@ def is_premium(user):
         if paid_until > datetime.now():
             return True
     return False
+
+def get_user_records(user_id):
+    cursor.execute("SELECT id, type, amount, category, lead, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
+    rows = cursor.fetchall()
+    return [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "date": r[5]} for r in rows]
+
+def get_user_categories(user_id):
+    cursor.execute("SELECT type, name FROM categories WHERE user_id = ?", (user_id,))
+    rows = cursor.fetchall()
+    result = {"expense": [], "income": []}
+    for r in rows:
+        if r[0] in result:
+            result[r[0]].append(r[1])
+    # Если категорий нет — вернём дефолтные
+    if not result["expense"]:
+        result["expense"] = ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
+    if not result["income"]:
+        result["income"] = ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
+    return result
+
+def save_user_categories(user_id, categories):
+    cursor.execute("DELETE FROM categories WHERE user_id = ?", (user_id,))
+    for type_, names in categories.items():
+        for name in names:
+            cursor.execute("INSERT OR IGNORE INTO categories (user_id, type, name) VALUES (?, ?, ?)", (user_id, type_, name))
+    conn.commit()
 
 # ===== БОТ =====
 bot = Bot(token=BOT_TOKEN)
@@ -104,7 +135,7 @@ async def send_invoice(callback: types.CallbackQuery):
     await bot.send_invoice(
         chat_id=callback.from_user.id,
         title="Премиум-доступ к учёту",
-        description=f"Подписка на 30 дней. Графики, анализ лидов, фильтры.",
+        description="Подписка на 30 дней. Графики, анализ лидов, фильтры.",
         payload="sub_30",
         currency="XTR",
         prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
@@ -149,12 +180,54 @@ async def apply_promo(message: types.Message):
     conn.commit()
     await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
 
-# ===== ОБРАБОТКА ДАННЫХ ИЗ MINI APP (если будете отправлять через sendData) =====
+# ===== ОБРАБОТКА ДАННЫХ ИЗ MINI APP =====
 @dp.message(F.web_app_data)
 async def handle_web_app_data(message: types.Message):
-    # Здесь можно обрабатывать данные, отправленные из Mini App через tg.sendData()
-    # Например, сохранять записи в базу
-    await message.answer("Данные получены и сохранены.")
+    user_id = message.from_user.id
+    user = get_user(user_id)
+    if not user:
+        user = create_user(user_id)
+    
+    try:
+        payload = json.loads(message.web_app_data.data)
+        action = payload.get("action")
+        
+        if action == "add_record":
+            record = payload.get("record")
+            if record:
+                cursor.execute(
+                    "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+                )
+                conn.commit()
+                await message.answer("✅ Запись сохранена на сервере.")
+        
+        elif action == "delete_record":
+            record_id = payload.get("recordId")
+            if record_id:
+                cursor.execute("DELETE FROM records WHERE id = ? AND user_id = ?", (record_id, user_id))
+                conn.commit()
+                await message.answer("🗑 Запись удалена с сервера.")
+        
+        elif action == "categories_updated":
+            categories = payload.get("data", {}).get("categories")
+            if categories:
+                save_user_categories(user_id, categories)
+                await message.answer("✅ Категории сохранены.")
+        
+        elif action == "promo_activated":
+            cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
+            conn.commit()
+            await message.answer("✅ Промокод активирован на сервере.")
+        
+        elif action == "sync_request":
+            # Отправляем данные обратно пользователю (можно через отдельное сообщение или сохранить для загрузки)
+            records = get_user_records(user_id)
+            categories = get_user_categories(user_id)
+            await message.answer(f"📊 Синхронизация: {len(records)} записей, {len(categories['expense'])} категорий расходов.")
+    
+    except Exception as e:
+        await message.answer(f"⚠️ Ошибка обработки данных: {str(e)}")
 
 async def main():
     await dp.start_polling(bot)
