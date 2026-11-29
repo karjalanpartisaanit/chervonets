@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://f5444f16.chervonets.pages.dev"
+WEB_APP_URL = "https://b777959a.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
@@ -111,6 +111,17 @@ def get_user_data(user_id):
     return {"records": records, "categories": categories, "planner": planner}
 
 # ===== HTTP-СЕРВЕР =====
+@web.middleware
+async def cors_middleware(request, handler):
+    if request.method == "OPTIONS":
+        response = web.Response()
+    else:
+        response = await handler(request)
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    return response
+
 async def handle_sync(request):
     user_id = request.query.get('user_id')
     if not user_id:
@@ -242,7 +253,6 @@ bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 def get_main_keyboard():
-    """Постоянная клавиатура с кнопкой 'Оформить премиум'"""
     keyboard = ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
@@ -344,7 +354,7 @@ async def apply_promo(message: types.Message):
 
 # ===== ЗАПУСК =====
 async def start_http_server():
-    app = web.Application()
+    app = web.Application(middlewares=[cors_middleware])
     app.router.add_get('/sync', handle_sync)
     app.router.add_post('/add_record', handle_add_record)
     app.router.add_post('/delete_record', handle_delete_record)
@@ -361,8 +371,9 @@ async def start_http_server():
     print(f"HTTP server started on port {API_PORT}")
 
 async def main():
-    await start_http_server()
-    await dp.start_polling(bot)
+    http_task = asyncio.create_task(start_http_server())
+    polling_task = asyncio.create_task(dp.start_polling(bot))
+    await asyncio.gather(http_task, polling_task)
 
 if __name__ == "__main__":
     asyncio.run(main())
