@@ -51,6 +51,8 @@
         .item-amount { font-size: 15px; font-weight: 800; }
         .item-amount.income { color: var(--green); }
         .item-amount.expense { color: var(--red); }
+        .item-actions { display: flex; gap: 4px; margin-left: 8px; }
+        .edit-btn { background: transparent; border: none; font-size: 16px; color: var(--accent); cursor: pointer; padding: 4px 6px; width: auto; }
         .del-btn { background: transparent; border: none; font-size: 18px; color: var(--red); cursor: pointer; padding: 4px 8px; width: auto; }
         .empty { text-align: center; color: var(--hint); font-size: 14px; margin-top: 20px; }
         .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
@@ -61,7 +63,7 @@
         .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--bg); }
         .cat-row button { width: auto; padding: 4px 10px; font-size: 12px; background: transparent; color: var(--red); }
         .chart-container { padding: 10px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
-        canvas { width: 100%; height: 220px; }
+        canvas { width: 100%; height: 240px; }
         .chart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
         .chart-toggle div { flex: 1; text-align: center; padding: 8px; border-radius: 12px; background: var(--bg); font-size: 13px; cursor: pointer; opacity: 0.6; font-weight: 600; }
         .chart-toggle div.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
@@ -245,6 +247,39 @@
             <input type="text" id="newCat" placeholder="Новая категория">
             <button onclick="addCategory()">Добавить категорию</button>
             <button class="btn-secondary" onclick="closeCatModal()">Закрыть</button>
+        </div>
+    </div>
+
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <h3>✏️ Редактировать запись</h3>
+            <input type="hidden" id="editId">
+            <label>Сумма</label>
+            <input type="number" id="editAmount" placeholder="0" inputmode="decimal">
+            <label>Категория</label>
+            <select id="editCategory"></select>
+            <div id="editLeadBlock">
+                <label>Лид</label>
+                <select id="editLead">
+                    <option value="">— Не указан —</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="VK">VK</option>
+                    <option value="Telegram">Telegram</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="Авито">Авито</option>
+                    <option value="Threads">Threads</option>
+                    <option value="Друзья">Друзья</option>
+                    <option value="Сарафанное радио">Сарафанное радио</option>
+                    <option value="Другое">Другое</option>
+                </select>
+                <input type="text" id="editLeadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
+            </div>
+            <label>Дата (ДД.ММ.ГГ)</label>
+            <input type="text" id="editDate" placeholder="ДД.ММ.ГГ">
+            <button onclick="saveEdit()">Сохранить</button>
+            <button class="btn-secondary" onclick="closeEditModal()">Отмена</button>
         </div>
     </div>
 
@@ -582,6 +617,83 @@
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         });
 
+        // === РЕДАКТИРОВАНИЕ ЗАПИСИ ===
+        function openEditModal(id) {
+            const record = data.records.find(r => r.id === id);
+            if (!record) return;
+            document.getElementById('editId').value = id;
+            document.getElementById('editAmount').value = record.amount;
+            document.getElementById('editDate').value = new Date(record.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.');
+            
+            const editCat = document.getElementById('editCategory');
+            editCat.innerHTML = '';
+            data.categories[record.type].forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c; opt.textContent = c;
+                if (c === record.category) opt.selected = true;
+                editCat.appendChild(opt);
+            });
+            
+            const editLead = document.getElementById('editLead');
+            editLead.value = record.lead || '';
+            document.getElementById('editLeadBlock').style.display = record.type === 'income' ? 'block' : 'none';
+            
+            document.getElementById('editModal').classList.add('open');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('open');
+        }
+
+        function saveEdit() {
+            const id = parseInt(document.getElementById('editId').value);
+            const record = data.records.find(r => r.id === id);
+            if (!record) return;
+            
+            const amount = parseFloat(document.getElementById('editAmount').value);
+            if (!amount || amount <= 0) { tg.showAlert('Введите корректную сумму'); return; }
+            
+            record.amount = amount;
+            record.category = document.getElementById('editCategory').value;
+            
+            let lead = '';
+            if (record.type === 'income') {
+                lead = document.getElementById('editLead').value;
+                if (lead === 'Другое') {
+                    lead = document.getElementById('editLeadCustom').value.trim() || 'Другое';
+                }
+            }
+            record.lead = lead;
+            
+            const dateRaw = document.getElementById('editDate').value.trim();
+            if (dateRaw) {
+                const parts = dateRaw.split('.');
+                if (parts.length === 3) {
+                    const d = parseInt(parts[0], 10);
+                    const m = parseInt(parts[1], 10) - 1;
+                    let y = parseInt(parts[2], 10);
+                    if (y < 100) y += 2000;
+                    record.date = new Date(y, m, d).toISOString();
+                }
+            }
+            
+            saveLocal();
+            sendToServer('edit_record', { record });
+            closeEditModal();
+            render();
+            tg.showAlert('Запись обновлена');
+        }
+
+        document.getElementById('editLead')?.addEventListener('change', function() {
+            const customInput = document.getElementById('editLeadCustom');
+            if (this.value === 'Другое') {
+                customInput.style.display = 'block';
+            } else {
+                customInput.style.display = 'none';
+                customInput.value = '';
+            }
+        });
+
         function render() {
             const start = getPeriodStart();
             let filtered = data.records.filter(r => new Date(r.date) >= start);
@@ -621,19 +733,21 @@
                             ${leadStr}
                         </div>
                         <div class="item-amount ${r.type}">${r.type === 'income' ? '+' : '-'}${r.amount.toLocaleString('ru-RU')} ₽</div>
+                        <div class="item-actions">
+                            <button class="edit-btn" onclick="openEditModal(${r.id})">✏️</button>
+                            <button class="del-btn" onclick="deleteRecord(${r.id})">✕</button>
+                        </div>
                     `;
-                    const del = document.createElement('button');
-                    del.className = 'del-btn';
-                    del.textContent = '✕';
-                    del.onclick = () => {
-                        data.records = data.records.filter(x => x.id !== r.id);
-                        saveLocal(); render();
-                        sendToServer('delete_record', { recordId: r.id });
-                    };
-                    div.appendChild(del);
                     list.appendChild(div);
                 });
             }
+        }
+
+        function deleteRecord(id) {
+            if (!confirm('Удалить запись?')) return;
+            data.records = data.records.filter(x => x.id !== id);
+            saveLocal(); render();
+            sendToServer('delete_record', { recordId: id });
         }
 
         function addPlannerTask() {
@@ -797,7 +911,7 @@
                 return;
             }
 
-            const pad = { top: 20, right: 10, bottom: 40, left: 10 };
+            const pad = { top: 30, right: 10, bottom: 40, left: 50 };
             const w = rect.width - pad.left - pad.right;
             const h = rect.height - pad.top - pad.bottom;
 
@@ -805,6 +919,22 @@
                 const maxVal = Math.max(...keys.map(k => Math.max(map[k].income, map[k].expense)), 1);
                 const groupW = w / keys.length;
                 const barW = Math.min(groupW * 0.35, 24);
+
+                // Вертикальная ось с подписями сумм
+                ctx.fillStyle = '#8e8e93';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'right';
+                const steps = 4;
+                for (let i = 0; i <= steps; i++) {
+                    const val = (maxVal / steps) * i;
+                    const y = pad.top + h - (val / maxVal) * h;
+                    ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
+                    ctx.strokeStyle = 'rgba(142,142,147,0.2)';
+                    ctx.beginPath();
+                    ctx.moveTo(pad.left, y);
+                    ctx.lineTo(pad.left + w, y);
+                    ctx.stroke();
+                }
 
                 keys.forEach((k, i) => {
                     const x = pad.left + i * groupW + groupW / 2;
@@ -842,6 +972,23 @@
                 }
                 let maxVal = 1;
                 keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
+                
+                // Вертикальная ось с подписями количества лидов (в суммах)
+                ctx.fillStyle = '#8e8e93';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'right';
+                const steps = 4;
+                for (let i = 0; i <= steps; i++) {
+                    const val = (maxVal / steps) * i;
+                    const y = pad.top + h - (val / maxVal) * h;
+                    ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
+                    ctx.strokeStyle = 'rgba(142,142,147,0.2)';
+                    ctx.beginPath();
+                    ctx.moveTo(pad.left, y);
+                    ctx.lineTo(pad.left + w, y);
+                    ctx.stroke();
+                }
+                
                 const groupW = w / keys.length;
                 const barW = Math.min(groupW * 0.8 / leadsArr.length, 20);
                 const colors = ['#6c5ce7', '#00b894', '#e17055', '#fdcb6e', '#0984e3', '#e84393', '#00cec9', '#636e72'];
