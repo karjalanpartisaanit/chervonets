@@ -261,9 +261,13 @@
         tg.ready();
         tg.expand();
 
+        // ============================================================
         // ⬇️⬇️⬇️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬇️⬇️⬇️
-        const API_URL = "/api"; // ← ЗАМЕНИТЕ ЭТУ СТРОКУ
+        // ============================================================
+        const API_URL = "https://web-production-4aa72718.up.railway.app";
+        // ============================================================
         // ⬆️⬆️⬆️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬆️⬆️⬆️
+        // ============================================================
 
         let isPremium = false;
         let userId = null;
@@ -357,7 +361,6 @@
             } catch (e) { console.error('Ошибка отправки:', e); }
         }
 
-        // === ПРОМОКОДЫ ===
         const PROMO_CODES = ["HALYAVA", "RAZRAB"];
 
         function applyPromo() {
@@ -375,16 +378,12 @@
             }
         }
 
-        // === КНОПКА "ОФОРМИТЬ ПРЕМИУМ" ===
         function openPremium() {
-            // Открываем чат с ботом и отправляем команду /premium
             tg.showAlert('Перейдите в чат с ботом и нажмите кнопку «💫 Оформить премиум»');
-            // Альтернатива: закрыть Mini App и открыть бота
             tg.close();
         }
 
         function updatePremiumButtons() {
-            // Если премиум активен — скрываем кнопки блокировки
             if (isPremium) {
                 document.getElementById('premiumLockChart').style.display = 'none';
                 document.getElementById('premiumLockPlanner').style.display = 'none';
