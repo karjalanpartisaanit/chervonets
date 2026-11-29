@@ -57,9 +57,12 @@
         .lock-banner p { margin-bottom: 10px; font-size: 14px; }
         .lock-banner input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 8px; text-align: center; }
         .lock-banner button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: #3390ec; color: #fff; font-size: 15px; font-weight: 600; }
+        .sync-status { font-size: 11px; text-align: center; opacity: 0.5; margin-bottom: 8px; }
     </style>
 </head>
 <body>
+    <div class="sync-status" id="syncStatus">Синхронизация...</div>
+
     <div class="tabs">
         <div class="tab active" id="tabIncome" onclick="switchTab('income')">📈 Доходы</div>
         <div class="tab" id="tabExpense" onclick="switchTab('expense')">📉 Расходы</div>
@@ -192,8 +195,10 @@
         tg.ready();
         tg.expand();
 
-        let isPremium = true; // TODO: получать от бота
+        // === СТАТУС ПРЕМИУМА (пока тестовый, потом от бота) ===
+        let isPremium = true;
 
+        // === Состояние ===
         let currentTab = 'income';
         let currentPeriod = 'today';
         let chartMode = 'month';
@@ -210,6 +215,7 @@
             custom: ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
         };
 
+        // === Загрузка данных из localStorage (кэш) ===
         let data = JSON.parse(localStorage.getItem('masterData') || 'null') || {
             records: [],
             categories: {
@@ -218,8 +224,19 @@
             }
         };
 
-        function save() { localStorage.setItem('masterData', JSON.stringify(data)); }
+        function saveLocal() { 
+            localStorage.setItem('masterData', JSON.stringify(data)); 
+        }
 
+        // === Синхронизация с ботом через sendData ===
+        function syncToBot(action, payload = {}) {
+            const message = JSON.stringify({ action, ...payload, data });
+            tg.sendData(message);
+            document.getElementById('syncStatus').textContent = 'Данные отправлены на сервер';
+            setTimeout(() => { document.getElementById('syncStatus').textContent = ''; }, 2000);
+        }
+
+        // === Пробный период и промокод (клиентская часть) ===
         const TRIAL_DAYS = 10;
         const PROMO_CODE = "HALYAVA";
 
@@ -250,6 +267,7 @@
                 document.getElementById('lockBanner').classList.remove('show');
                 document.getElementById('formCard').style.display = 'block';
                 checkAccess();
+                syncToBot('promo_activated', { code });
                 tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
             } else {
                 tg.showAlert('Неверный промокод');
@@ -316,7 +334,7 @@
             render();
         }
 
-        // === ИСПРАВЛЕННЫЙ getPeriodStart: неделя с понедельника по воскресенье ===
+        // === НЕДЕЛЯ С ПОНЕДЕЛЬНИКА ===
         function getPeriodStart() {
             const now = new Date();
             if (currentPeriod === 'today') {
@@ -325,11 +343,7 @@
                 return d;
             }
             if (currentPeriod === 'week') {
-                // Получаем день недели: 0 = воскресенье, 1 = понедельник, ..., 6 = суббота
                 const day = now.getDay();
-                // Вычисляем, сколько дней назад был понедельник
-                // Если сегодня воскресенье (0), то понедельник был 6 дней назад
-                // Если понедельник (1) — 0 дней назад, и т.д.
                 const diffToMonday = day === 0 ? 6 : day - 1;
                 const monday = new Date(now);
                 monday.setDate(now.getDate() - diffToMonday);
@@ -374,7 +388,8 @@
                 btn.onclick = () => {
                     if (data.categories[currentTab].length <= 1) { tg.showAlert('Должна остаться хотя бы одна категория'); return; }
                     data.categories[currentTab].splice(i, 1);
-                    save(); renderCatList(); renderCategories(); render();
+                    saveLocal(); renderCatList(); renderCategories(); render();
+                    syncToBot('categories_updated');
                 };
                 row.appendChild(btn);
                 list.appendChild(row);
@@ -387,7 +402,8 @@
             if (data.categories[currentTab].includes(name)) { tg.showAlert('Такая категория уже есть'); return; }
             data.categories[currentTab].push(name);
             input.value = '';
-            save(); renderCatList(); renderCategories();
+            saveLocal(); renderCatList(); renderCategories();
+            syncToBot('categories_updated');
         }
 
         function applyTemplate() {
@@ -395,7 +411,8 @@
             if (!key) return;
             if (currentTab !== 'expense') { tg.showAlert('Шаблоны доступны только для расходов'); return; }
             data.categories.expense = templates[key].slice();
-            save(); renderCatList(); renderCategories(); render();
+            saveLocal(); renderCatList(); renderCategories(); render();
+            syncToBot('categories_updated');
             tg.showAlert('Категории обновлены. Можно добавить свои.');
         }
 
@@ -444,15 +461,18 @@
                 if (isNaN(date.getTime())) { tg.showAlert('Некорректная дата'); return; }
             }
 
-            data.records.push({
+            const newRecord = {
                 id: Date.now(),
                 type: currentTab,
                 amount: amount,
                 category: category,
                 lead: lead,
                 date: date.toISOString()
-            });
-            save();
+            };
+            data.records.push(newRecord);
+            saveLocal();
+            syncToBot('add_record', { record: newRecord });
+
             amountInput.value = '';
             dateInput.value = '';
             if (document.getElementById('leadCustom')) document.getElementById('leadCustom').value = '';
@@ -507,7 +527,8 @@
                     del.textContent = '✕';
                     del.onclick = () => {
                         data.records = data.records.filter(x => x.id !== r.id);
-                        save(); render();
+                        saveLocal(); render();
+                        syncToBot('delete_record', { recordId: r.id });
                         if (currentTab === 'chart') drawChart();
                     };
                     div.appendChild(del);
@@ -601,31 +622,4 @@
 
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillStyle = '#2ecc71';
-                ctx.fillText('■ Доходы', pad.left, 12);
-                ctx.fillStyle = '#e74c3c';
-                ctx.fillText('■ Расходы', pad.left + 80, 12);
-            } else {
-                const allLeads = new Set();
-                keys.forEach(k => Object.keys(map[k].leads).forEach(l => allLeads.add(l)));
-                const leadsArr = Array.from(allLeads);
-                if (leadsArr.length === 0) {
-                    ctx.fillStyle = '#888';
-                    ctx.font = '14px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('Нет данных по лидам', rect.width / 2, rect.height / 2);
-                    return;
-                }
-                let maxVal = 1;
-                keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
-                const groupW = w / keys.length;
-                const barW = Math.min(groupW * 0.8 / leadsArr.length, 20);
-                const colors = ['#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#e74c3c', '#f39c12', '#2ecc71', '#34495e'];
-                keys.forEach((k, i) => {
-                    const x = pad.left + i * groupW + groupW / 2;
-                    leadsArr.forEach((l, j) => {
-                        const val = map[k].leads[l] || 0;
-                        const barH = (val / maxVal) * h;
-                        const bx = x - (leadsArr.length * barW) / 2 + j * barW;
-                        ctx.fillStyle = colors[j % colors.length];
-                        ctx.fillRect(b
+                ctx.fillStyle
