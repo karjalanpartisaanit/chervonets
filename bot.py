@@ -42,6 +42,16 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
     PRIMARY KEY (user_id, type, name)
 )''')
 
+cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    title TEXT,
+    amount REAL,
+    date TEXT,
+    done INTEGER DEFAULT 0,
+    created_at TEXT
+)''')
+
 conn.commit()
 
 def get_user(user_id):
@@ -78,32 +88,6 @@ def is_premium(user):
             return True
     return False
 
-def get_user_records(user_id):
-    cursor.execute("SELECT id, type, amount, category, lead, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
-    rows = cursor.fetchall()
-    return [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "date": r[5]} for r in rows]
-
-def get_user_categories(user_id):
-    cursor.execute("SELECT type, name FROM categories WHERE user_id = ?", (user_id,))
-    rows = cursor.fetchall()
-    result = {"expense": [], "income": []}
-    for r in rows:
-        if r[0] in result:
-            result[r[0]].append(r[1])
-    # Если категорий нет — вернём дефолтные
-    if not result["expense"]:
-        result["expense"] = ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
-    if not result["income"]:
-        result["income"] = ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
-    return result
-
-def save_user_categories(user_id, categories):
-    cursor.execute("DELETE FROM categories WHERE user_id = ?", (user_id,))
-    for type_, names in categories.items():
-        for name in names:
-            cursor.execute("INSERT OR IGNORE INTO categories (user_id, type, name) VALUES (?, ?, ?)", (user_id, type_, name))
-    conn.commit()
-
 # ===== БОТ =====
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -135,7 +119,7 @@ async def send_invoice(callback: types.CallbackQuery):
     await bot.send_invoice(
         chat_id=callback.from_user.id,
         title="Премиум-доступ к учёту",
-        description="Подписка на 30 дней. Графики, анализ лидов, фильтры.",
+        description="Подписка на 30 дней. Графики, анализ лидов, планировщик.",
         payload="sub_30",
         currency="XTR",
         prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
@@ -176,7 +160,7 @@ async def apply_promo(message: types.Message):
         await message.answer("Вы уже активировали этот промокод.")
         return
     
-    cursor.execute("UPDATE users SET promo = 1 WHERE user_id = ?", (user_id,))
+    cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
     conn.commit()
     await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
 
@@ -200,34 +184,62 @@ async def handle_web_app_data(message: types.Message):
                     (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
                 )
                 conn.commit()
-                await message.answer("✅ Запись сохранена на сервере.")
+                await message.answer("✅ Запись сохранена.")
         
         elif action == "delete_record":
             record_id = payload.get("recordId")
             if record_id:
                 cursor.execute("DELETE FROM records WHERE id = ? AND user_id = ?", (record_id, user_id))
                 conn.commit()
-                await message.answer("🗑 Запись удалена с сервера.")
+                await message.answer("🗑 Запись удалена.")
         
         elif action == "categories_updated":
             categories = payload.get("data", {}).get("categories")
             if categories:
-                save_user_categories(user_id, categories)
+                cursor.execute("DELETE FROM categories WHERE user_id = ?", (user_id,))
+                for type_, names in categories.items():
+                    for name in names:
+                        cursor.execute("INSERT OR IGNORE INTO categories (user_id, type, name) VALUES (?, ?, ?)", (user_id, type_, name))
+                conn.commit()
                 await message.answer("✅ Категории сохранены.")
+        
+        elif action == "add_planner_task":
+            task = payload.get("task")
+            if task:
+                cursor.execute(
+                    "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (task["id"], user_id, task["title"], task["amount"], task.get("date"), 0, datetime.now().isoformat())
+                )
+                conn.commit()
+                await message.answer("✅ Заказ добавлен в планировщик.")
+        
+        elif action == "complete_planner_task":
+            task_id = payload.get("taskId")
+            record = payload.get("record")
+            if task_id:
+                cursor.execute("UPDATE planner SET done = 1 WHERE id = ? AND user_id = ?", (task_id, user_id))
+                if record:
+                    cursor.execute(
+                        "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+                    )
+                conn.commit()
+                await message.answer("✅ Заказ выполнен, доход добавлен.")
+        
+        elif action == "delete_planner_task":
+            task_id = payload.get("taskId")
+            if task_id:
+                cursor.execute("DELETE FROM planner WHERE id = ? AND user_id = ?", (task_id, user_id))
+                conn.commit()
+                await message.answer("🗑 Заказ удалён.")
         
         elif action == "promo_activated":
             cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
             conn.commit()
             await message.answer("✅ Промокод активирован на сервере.")
-        
-        elif action == "sync_request":
-            # Отправляем данные обратно пользователю (можно через отдельное сообщение или сохранить для загрузки)
-            records = get_user_records(user_id)
-            categories = get_user_categories(user_id)
-            await message.answer(f"📊 Синхронизация: {len(records)} записей, {len(categories['expense'])} категорий расходов.")
     
     except Exception as e:
-        await message.answer(f"⚠️ Ошибка обработки данных: {str(e)}")
+        await message.answer(f"⚠️ Ошибка: {str(e)}")
 
 async def main():
     await dp.start_polling(bot)
