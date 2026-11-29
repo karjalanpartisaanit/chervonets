@@ -9,7 +9,7 @@ from aiogram.filters import CommandStart
 from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "ВАШ_ТОКЕН")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
 WEB_APP_URL = "https://karjalanpartisaanit.github.io/chervonets/"
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
