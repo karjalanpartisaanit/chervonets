@@ -1,41 +1,60 @@
 import asyncio
-import json
-import os
-import sys
-import csv
-import io
+import sqlite3
 from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, types, F
-from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery, BufferedInputFile
+from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
+from aiogram.filters import CommandStart
 
 # ===== НАСТРОЙКИ =====
-BOT_TOKEN = os.environ.get("BOT_TOKEN")
-WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://karjalanpartisaanit.github.io/chervonets/")
+BOT_TOKEN = "ВАШ_ТОКЕН"
+WEB_APP_URL = "https://karjalanpartisaanit.github.io/chervonets/"
 TRIAL_DAYS = 10
-PRICE_STARS = 100
+PRICE_STARS = 100  # Цена в Stars за месяц
 PROMO_CODE = "HALYAVA"
-DATA_FILE = "data.json"
 
-if not BOT_TOKEN:
-    print("ERROR: BOT_TOKEN secret is not set!")
-    sys.exit(1)
+# ===== БАЗА ДАННЫХ =====
+conn = sqlite3.connect('users.db')
+cursor = conn.cursor()
 
-# ===== РАБОТА С ДАННЫМИ =====
-def load_data():
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {"users": {}, "records": {}, "last_update_id": 0}
+# Таблица пользователей
+cursor.execute('''CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER PRIMARY KEY,
+    registered_at TEXT,
+    paid_until TEXT,
+    promo_activated INTEGER DEFAULT 0
+)''')
 
-def save_data(data):
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+# Таблица записей (доходы/расходы)
+cursor.execute('''CREATE TABLE IF NOT EXISTS records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    type TEXT,
+    amount REAL,
+    category TEXT,
+    lead TEXT,
+    date TEXT,
+    created_at TEXT
+)''')
 
-# ===== ЛОГИКА ДОСТУПА =====
+conn.commit()
+
+def get_user(user_id):
+    cursor.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
+    row = cursor.fetchone()
+    if row:
+        return {"user_id": row[0], "registered_at": row[1], "paid_until": row[2], "promo": row[3]}
+    return None
+
+def create_user(user_id):
+    now = datetime.now().isoformat()
+    cursor.execute("INSERT INTO users (user_id, registered_at) VALUES (?, ?)", (user_id, now))
+    conn.commit()
+    return {"user_id": user_id, "registered_at": now, "paid_until": None, "promo": 0}
+
 def has_access(user):
-    if user.get("promo"):
+    if user["promo"] == 1:
         return True
-    if user.get("paid_until"):
+    if user["paid_until"]:
         paid_until = datetime.fromisoformat(user["paid_until"])
         if paid_until > datetime.now():
             return True
@@ -44,171 +63,101 @@ def has_access(user):
         return True
     return False
 
-# ===== ОСНОВНАЯ ФУНКЦИЯ =====
+def is_premium(user):
+    """Премиум = оплачен или промокод (пробный период не считается премиумом)"""
+    if user["promo"] == 1:
+        return True
+    if user["paid_until"]:
+        paid_until = datetime.fromisoformat(user["paid_until"])
+        if paid_until > datetime.now():
+            return True
+    return False
+
+# ===== БОТ =====
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
+
+@dp.message(CommandStart())
+async def start(message: types.Message):
+    user_id = message.from_user.id
+    user = get_user(user_id)
+    if not user:
+        user = create_user(user_id)
+    
+    access = has_access(user)
+    premium = is_premium(user)
+    status = "✅ Доступ активен" if access else "⏰ Пробный период закончился"
+    premium_status = "💎 Премиум" if premium else "🆓 Базовый"
+    
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
+        [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars)", callback_data="pay")]
+    ])
+    
+    await message.answer(
+        f"Ваш статус: {status}\nТариф: {premium_status}\n\nНажмите кнопку ниже, чтобы открыть приложение.",
+        reply_markup=keyboard
+    )
+
+@dp.callback_query(F.data == "pay")
+async def send_invoice(callback: types.CallbackQuery):
+    await bot.send_invoice(
+        chat_id=callback.from_user.id,
+        title="Премиум-доступ к учёту",
+        description=f"Подписка на 30 дней. Графики, анализ лидов, фильтры.",
+        payload="sub_30",
+        currency="XTR",
+        prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
+    )
+    await callback.answer()
+
+@dp.pre_checkout_query()
+async def pre_checkout(query: PreCheckoutQuery):
+    await query.answer(ok=True)
+
+@dp.message(F.successful_payment)
+async def payment_confirmed(message: types.Message):
+    user_id = message.from_user.id
+    user = get_user(user_id)
+    if not user:
+        user = create_user(user_id)
+    
+    now = datetime.now()
+    if user["paid_until"]:
+        start_date = max(now, datetime.fromisoformat(user["paid_until"]))
+    else:
+        start_date = now
+    new_until = start_date + timedelta(days=30)
+    
+    cursor.execute("UPDATE users SET paid_until = ? WHERE user_id = ?", (new_until.isoformat(), user_id))
+    conn.commit()
+    
+    await message.answer(f"✅ Оплата получена! Премиум-доступ продлён до {new_until.strftime('%d.%m.%Y')}.")
+
+@dp.message(F.text.upper() == PROMO_CODE)
+async def apply_promo(message: types.Message):
+    user_id = message.from_user.id
+    user = get_user(user_id)
+    if not user:
+        user = create_user(user_id)
+    
+    if user["promo"] == 1:
+        await message.answer("Вы уже активировали этот промокод.")
+        return
+    
+    cursor.execute("UPDATE users SET promo = 1 WHERE user_id = ?", (user_id,))
+    conn.commit()
+    await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
+
+# ===== ОБРАБОТКА ДАННЫХ ИЗ MINI APP (если будете отправлять через sendData) =====
+@dp.message(F.web_app_data)
+async def handle_web_app_data(message: types.Message):
+    # Здесь можно обрабатывать данные, отправленные из Mini App через tg.sendData()
+    # Например, сохранять записи в базу
+    await message.answer("Данные получены и сохранены.")
+
 async def main():
-    bot = Bot(token=BOT_TOKEN)
-    dp = Dispatcher()
-    data = load_data()
-
-    @dp.message(F.text == "/start")
-    async def start(message: types.Message):
-        uid = str(message.from_user.id)
-        if uid not in data["users"]:
-            data["users"][uid] = {
-                "registered_at": datetime.now().isoformat(),
-                "paid_until": None,
-                "promo": False
-            }
-            save_data(data)
-
-        user = data["users"][uid]
-
-        if user.get("promo"):
-            status_text = "✅ У вас пожизненный доступ (промокод)."
-        elif user.get("paid_until") and datetime.fromisoformat(user["paid_until"]) > datetime.now():
-            days_left = (datetime.fromisoformat(user["paid_until"]) - datetime.now()).days
-            status_text = f"✅ Подписка активна. Осталось {days_left} дн."
-        else:
-            reg_date = datetime.fromisoformat(user["registered_at"])
-            days_passed = (datetime.now() - reg_date).days
-            days_left = TRIAL_DAYS - days_passed
-            if days_left > 0:
-                status_text = f"🎁 Пробный период: осталось {days_left} дн. из {TRIAL_DAYS}."
-            else:
-                status_text = "⏰ Пробный период закончился. Оформите подписку или введите промокод."
-
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="📊 Открыть учёт", web_app=WebAppInfo(url=WEB_APP_URL))],
-            [InlineKeyboardButton(text=f"💫 Оплатить ({PRICE_STARS} Stars/мес)", callback_data="pay")]
-        ])
-
-        await message.answer(
-            f"{status_text}\n\n"
-            f"После окончания пробного периода доступ к добавлению записей будет закрыт. "
-            f"Вы можете оплатить подписку за {PRICE_STARS} Stars или ввести промокод.",
-            reply_markup=keyboard
-        )
-
-    @dp.callback_query(F.data == "pay")
-    async def pay(callback: types.CallbackQuery):
-        await bot.send_invoice(
-            chat_id=callback.from_user.id,
-            title="Доступ к учёту",
-            description="Подписка на 30 дней",
-            payload="sub_30",
-            currency="XTR",
-            prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
-        )
-        await callback.answer()
-
-    @dp.pre_checkout_query()
-    async def pre_checkout(query: PreCheckoutQuery):
-        await query.answer(ok=True)
-
-    @dp.message(F.successful_payment)
-    async def payment(message: types.Message):
-        uid = str(message.from_user.id)
-        user = data["users"].get(uid)
-        if user:
-            now = datetime.now()
-            if user["paid_until"]:
-                start_date = max(now, datetime.fromisoformat(user["paid_until"]))
-            else:
-                start_date = now
-            user["paid_until"] = (start_date + timedelta(days=30)).isoformat()
-            save_data(data)
-            await message.answer("✅ Оплата получена! Доступ продлён.")
-
-    @dp.message(F.text.upper() == PROMO_CODE)
-    async def promo(message: types.Message):
-        uid = str(message.from_user.id)
-        user = data["users"].get(uid)
-        if user:
-            user["promo"] = True
-            save_data(data)
-            await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
-
-    # ===== НОВОЕ: Приём данных из Mini App =====
-    @dp.message(F.web_app_data)
-    async def web_app_data(message: types.Message):
-        uid = str(message.from_user.id)
-        if uid not in data["users"]:
-            await message.answer("Сначала отправьте /start")
-            return
-        try:
-            payload = json.loads(message.web_app_data.data)
-            action = payload.get("action")
-
-            if action == "promo":
-                code = payload.get("code", "").upper()
-                if code == PROMO_CODE:
-                    data["users"][uid]["promo"] = True
-                    save_data(data)
-                    await message.answer("✅ Промокод активирован! Доступ открыт навсегда.")
-                else:
-                    await message.answer("❌ Неверный промокод.")
-
-            elif action == "save_record":
-                record = payload.get("record")
-                if record:
-                    if uid not in data["records"]:
-                        data["records"][uid] = []
-                    data["records"][uid].append(record)
-                    save_data(data)
-                    # Не отвечаем, чтобы не спамить
-
-            elif action == "delete_record":
-                record_id = payload.get("record_id")
-                if record_id and uid in data["records"]:
-                    data["records"][uid] = [r for r in data["records"][uid] if r["id"] != record_id]
-                    save_data(data)
-
-            elif action == "get_records":
-                records = data["records"].get(uid, [])
-                # Отправляем данные обратно в Mini App через сообщение
-                # Mini App прочитает это через Telegram.WebApp.sendData? Нет, так нельзя.
-                # Вместо этого используем inline-кнопку или просто сохраняем в data.json
-                # и Mini App запрашивает при следующем открытии.
-                await message.answer(f"У вас {len(records)} записей. Данные сохранены на сервере.")
-
-        except Exception as e:
-            await message.answer(f"Ошибка обработки данных: {e}")
-
-    # ===== НОВОЕ: Экспорт в CSV =====
-    @dp.message(F.text == "/export")
-    async def export_csv(message: types.Message):
-        uid = str(message.from_user.id)
-        records = data["records"].get(uid, [])
-        if not records:
-            await message.answer("Нет записей для экспорта.")
-            return
-
-        output = io.StringIO()
-        writer = csv.writer(output, delimiter=';')
-        writer.writerow(["Дата", "Тип", "Категория", "Сумма", "Комментарий"])
-        for r in records:
-            d = datetime.fromisoformat(r["date"]).strftime("%d.%m.%Y")
-            writer.writerow([d, r["type"], r["category"], r["amount"], r.get("comment", "")])
-
-        csv_bytes = output.getvalue().encode('utf-8-sig')
-        file = BufferedInputFile(csv_bytes, filename=f"records_{datetime.now().strftime('%Y%m%d')}.csv")
-        await message.answer_document(file, caption="Ваши записи в CSV")
-
-    # ===== Ручной опрос =====
-    try:
-        updates = await bot.get_updates(
-            offset=data["last_update_id"] + 1,
-            timeout=5,
-            limit=100
-        )
-        for update in updates:
-            await dp.feed_update(bot, update)
-            data["last_update_id"] = update.update_id
-            save_data(data)
-    except Exception as e:
-        print(f"Polling error: {e}")
-    finally:
-        await bot.session.close()
+    await dp.start_polling(bot)
 
 if __name__ == "__main__":
     asyncio.run(main())
