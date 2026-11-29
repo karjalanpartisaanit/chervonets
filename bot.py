@@ -5,13 +5,16 @@ from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery
 from aiogram.filters import CommandStart
+from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = "ВАШ_ТОКЕН"
 WEB_APP_URL = "https://karjalanpartisaanit.github.io/chervonets/"
+API_URL = "https://ваш-сервер.com"  # ← URL, где будет работать этот HTTP-сервер
 TRIAL_DAYS = 10
 PRICE_STARS = 100
 PROMO_CODE = "HALYAVA"
+API_PORT = 8080  # Порт для HTTP-сервера
 
 # ===== БАЗА ДАННЫХ =====
 conn = sqlite3.connect('users.db', check_same_thread=False)
@@ -87,6 +90,171 @@ def is_premium(user):
         if paid_until > datetime.now():
             return True
     return False
+
+def get_user_data(user_id):
+    """Возвращает все данные пользователя для синхронизации"""
+    cursor.execute("SELECT id, type, amount, category, lead, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
+    records = [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "date": r[5]} for r in cursor.fetchall()]
+    
+    cursor.execute("SELECT type, name FROM categories WHERE user_id = ?", (user_id,))
+    categories = {"expense": [], "income": []}
+    for r in cursor.fetchall():
+        if r[0] in categories:
+            categories[r[0]].append(r[1])
+    if not categories["expense"]:
+        categories["expense"] = ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
+    if not categories["income"]:
+        categories["income"] = ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
+    
+    cursor.execute("SELECT id, title, amount, date, done FROM planner WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
+    planner = [{"id": r[0], "title": r[1], "amount": r[2], "date": r[3], "done": bool(r[4])} for r in cursor.fetchall()]
+    
+    return {"records": records, "categories": categories, "planner": planner}
+
+# ===== HTTP-СЕРВЕР ДЛЯ СИНХРОНИЗАЦИИ =====
+async def handle_sync(request):
+    """GET /sync?user_id=123 — возвращает все данные пользователя"""
+    user_id = request.query.get('user_id')
+    if not user_id:
+        return web.json_response({"error": "user_id required"}, status=400)
+    
+    try:
+        user_id = int(user_id)
+    except:
+        return web.json_response({"error": "invalid user_id"}, status=400)
+    
+    user = get_user(user_id)
+    if not user:
+        user = create_user(user_id)
+    
+    data = get_user_data(user_id)
+    data["isPremium"] = is_premium(user)
+    data["hasAccess"] = has_access(user)
+    
+    return web.json_response(data)
+
+async def handle_add_record(request):
+    """POST /add_record — добавляет запись"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        record = payload.get("record")
+        if not user_id or not record:
+            return web.json_response({"error": "user_id and record required"}, status=400)
+        
+        cursor.execute(
+            "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+        )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_delete_record(request):
+    """POST /delete_record — удаляет запись"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        record_id = payload.get("recordId")
+        if not user_id or not record_id:
+            return web.json_response({"error": "user_id and recordId required"}, status=400)
+        
+        cursor.execute("DELETE FROM records WHERE id = ? AND user_id = ?", (record_id, user_id))
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_save_categories(request):
+    """POST /save_categories — сохраняет категории"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        categories = payload.get("categories")
+        if not user_id or not categories:
+            return web.json_response({"error": "user_id and categories required"}, status=400)
+        
+        cursor.execute("DELETE FROM categories WHERE user_id = ?", (user_id,))
+        for type_, names in categories.items():
+            for name in names:
+                cursor.execute("INSERT OR IGNORE INTO categories (user_id, type, name) VALUES (?, ?, ?)", (user_id, type_, name))
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_add_planner(request):
+    """POST /add_planner — добавляет задачу в планировщик"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        task = payload.get("task")
+        if not user_id or not task:
+            return web.json_response({"error": "user_id and task required"}, status=400)
+        
+        cursor.execute(
+            "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (task["id"], user_id, task["title"], task["amount"], task.get("date"), 0, datetime.now().isoformat())
+        )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_complete_planner(request):
+    """POST /complete_planner — отмечает задачу выполненной и создаёт доход"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        task_id = payload.get("taskId")
+        record = payload.get("record")
+        if not user_id or not task_id:
+            return web.json_response({"error": "user_id and taskId required"}, status=400)
+        
+        cursor.execute("UPDATE planner SET done = 1 WHERE id = ? AND user_id = ?", (task_id, user_id))
+        if record:
+            cursor.execute(
+                "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+            )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_delete_planner(request):
+    """POST /delete_planner — удаляет задачу"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        task_id = payload.get("taskId")
+        if not user_id or not task_id:
+            return web.json_response({"error": "user_id and taskId required"}, status=400)
+        
+        cursor.execute("DELETE FROM planner WHERE id = ? AND user_id = ?", (task_id, user_id))
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_activate_promo(request):
+    """POST /activate_promo — активирует промокод"""
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        code = payload.get("code", "").upper()
+        if not user_id:
+            return web.json_response({"error": "user_id required"}, status=400)
+        
+        if code != PROMO_CODE:
+            return web.json_response({"error": "invalid promo code"}, status=400)
+        
+        cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
 
 # ===== БОТ =====
 bot = Bot(token=BOT_TOKEN)
@@ -164,84 +332,26 @@ async def apply_promo(message: types.Message):
     conn.commit()
     await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
 
-# ===== ОБРАБОТКА ДАННЫХ ИЗ MINI APP =====
-@dp.message(F.web_app_data)
-async def handle_web_app_data(message: types.Message):
-    user_id = message.from_user.id
-    user = get_user(user_id)
-    if not user:
-        user = create_user(user_id)
+# ===== ЗАПУСК HTTP-СЕРВЕРА И БОТА =====
+async def start_http_server():
+    app = web.Application()
+    app.router.add_get('/sync', handle_sync)
+    app.router.add_post('/add_record', handle_add_record)
+    app.router.add_post('/delete_record', handle_delete_record)
+    app.router.add_post('/save_categories', handle_save_categories)
+    app.router.add_post('/add_planner', handle_add_planner)
+    app.router.add_post('/complete_planner', handle_complete_planner)
+    app.router.add_post('/delete_planner', handle_delete_planner)
+    app.router.add_post('/activate_promo', handle_activate_promo)
     
-    try:
-        payload = json.loads(message.web_app_data.data)
-        action = payload.get("action")
-        
-        if action == "add_record":
-            record = payload.get("record")
-            if record:
-                cursor.execute(
-                    "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
-                )
-                conn.commit()
-                await message.answer("✅ Запись сохранена.")
-        
-        elif action == "delete_record":
-            record_id = payload.get("recordId")
-            if record_id:
-                cursor.execute("DELETE FROM records WHERE id = ? AND user_id = ?", (record_id, user_id))
-                conn.commit()
-                await message.answer("🗑 Запись удалена.")
-        
-        elif action == "categories_updated":
-            categories = payload.get("data", {}).get("categories")
-            if categories:
-                cursor.execute("DELETE FROM categories WHERE user_id = ?", (user_id,))
-                for type_, names in categories.items():
-                    for name in names:
-                        cursor.execute("INSERT OR IGNORE INTO categories (user_id, type, name) VALUES (?, ?, ?)", (user_id, type_, name))
-                conn.commit()
-                await message.answer("✅ Категории сохранены.")
-        
-        elif action == "add_planner_task":
-            task = payload.get("task")
-            if task:
-                cursor.execute(
-                    "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (task["id"], user_id, task["title"], task["amount"], task.get("date"), 0, datetime.now().isoformat())
-                )
-                conn.commit()
-                await message.answer("✅ Заказ добавлен в планировщик.")
-        
-        elif action == "complete_planner_task":
-            task_id = payload.get("taskId")
-            record = payload.get("record")
-            if task_id:
-                cursor.execute("UPDATE planner SET done = 1 WHERE id = ? AND user_id = ?", (task_id, user_id))
-                if record:
-                    cursor.execute(
-                        "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
-                    )
-                conn.commit()
-                await message.answer("✅ Заказ выполнен, доход добавлен.")
-        
-        elif action == "delete_planner_task":
-            task_id = payload.get("taskId")
-            if task_id:
-                cursor.execute("DELETE FROM planner WHERE id = ? AND user_id = ?", (task_id, user_id))
-                conn.commit()
-                await message.answer("🗑 Заказ удалён.")
-        
-        elif action == "promo_activated":
-            cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
-            conn.commit()
-            await message.answer("✅ Промокод активирован на сервере.")
-    
-    except Exception as e:
-        await message.answer(f"⚠️ Ошибка: {str(e)}")
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', API_PORT)
+    await site.start()
+    print(f"HTTP server started on port {API_PORT}")
 
 async def main():
+    await start_http_server()
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
