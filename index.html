@@ -3,142 +3,203 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт для мастеров</title>
+    <title>Мастерская — учёт и планирование</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
+        :root {
+            --bg: var(--tg-theme-bg-color, #f8f9fc);
+            --card: var(--tg-theme-secondary-bg-color, #ffffff);
+            --text: var(--tg-theme-text-color, #1a1a2e);
+            --hint: var(--tg-theme-hint-color, #8e8e93);
+            --accent: var(--tg-theme-button-color, #6c5ce7);
+            --accent-text: var(--tg-theme-button-text-color, #ffffff);
+            --green: #00b894;
+            --red: #e17055;
+            --orange: #fdcb6e;
+            --shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-        body { background: var(--tg-theme-bg-color, #ffffff); color: var(--tg-theme-text-color, #000000); padding: 12px; padding-bottom: 100px; }
-        .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-        .tab { flex: 1; padding: 10px; text-align: center; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); font-size: 14px; font-weight: 600; cursor: pointer; opacity: 0.6; }
-        .tab.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: var(--tg-theme-button-text-color, #fff); }
-        .card { background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-        label { display: block; font-size: 12px; opacity: 0.7; margin-bottom: 4px; }
-        input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 15px; margin-bottom: 8px; }
-        button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--tg-theme-button-color, #3390ec); color: var(--tg-theme-button-text-color, #fff); font-size: 15px; font-weight: 600; cursor: pointer; }
-        button:active { opacity: 0.8; }
-        .btn-secondary { background: var(--tg-theme-secondary-bg-color, #ccc); color: var(--tg-theme-text-color, #000); margin-top: 6px; }
-        .btn-premium { background: #f39c12; color: #fff; }
+        body { background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 100px; }
+        
+        /* Навигация */
+        .nav { display: flex; gap: 8px; margin-bottom: 20px; }
+        .nav-item { flex: 1; padding: 12px 8px; text-align: center; border-radius: 16px; background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.6; transition: all 0.2s; box-shadow: var(--shadow); }
+        .nav-item.active { opacity: 1; background: var(--accent); color: var(--accent-text); box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3); }
+        .nav-item .icon { display: block; font-size: 20px; margin-bottom: 4px; }
+        
+        /* Карточки */
+        .card { background: var(--card); border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+        .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        
+        /* Формы */
+        label { display: block; font-size: 12px; color: var(--hint); margin-bottom: 6px; font-weight: 500; }
+        input, select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid transparent; background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px; transition: border 0.2s; }
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+        button { width: 100%; padding: 14px; border-radius: 14px; border: none; background: var(--accent); color: var(--accent-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
+        button:active { transform: scale(0.98); }
+        .btn-secondary { background: var(--bg); color: var(--text); margin-top: 8px; }
+        .btn-small { width: auto; padding: 8px 14px; font-size: 13px; }
+        
+        /* Фильтры */
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 13px; border-radius: 8px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); text-align: center; cursor: pointer; opacity: 0.6; }
-        .filter-btn.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: #fff; }
-        .summary { display: flex; gap: 8px; margin-bottom: 12px; }
-        .sum-box { flex: 1; padding: 10px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); text-align: center; }
-        .sum-box .label { font-size: 11px; opacity: 0.7; }
-        .sum-box .value { font-size: 18px; font-weight: 700; margin-top: 2px; }
-        .income { color: #2ecc71; }
-        .expense { color: #e74c3c; }
-        .item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); margin-bottom: 6px; }
+        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; opacity: 0.6; font-weight: 600; box-shadow: var(--shadow); }
+        .filter-btn.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
+        
+        /* Сводка */
+        .summary { display: flex; gap: 8px; margin-bottom: 16px; }
+        .sum-box { flex: 1; padding: 14px 10px; border-radius: 16px; background: var(--card); text-align: center; box-shadow: var(--shadow); }
+        .sum-box .label { font-size: 11px; color: var(--hint); font-weight: 500; }
+        .sum-box .value { font-size: 17px; font-weight: 800; margin-top: 4px; }
+        .income { color: var(--green); }
+        .expense { color: var(--red); }
+        
+        /* Список */
+        .item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 16px; background: var(--card); margin-bottom: 8px; box-shadow: var(--shadow); }
         .item-info { flex: 1; }
-        .item-cat { font-size: 14px; font-weight: 600; }
-        .item-date { font-size: 11px; opacity: 0.6; }
-        .item-amount { font-size: 15px; font-weight: 700; }
-        .item-amount.income { color: #2ecc71; }
-        .item-amount.expense { color: #e74c3c; }
-        .item-lead { font-size: 11px; color: #f39c12; margin-top: 2px; }
-        .del-btn { background: transparent; border: none; font-size: 18px; color: #e74c3c; cursor: pointer; padding: 4px 8px; }
-        .empty { text-align: center; opacity: 0.5; font-size: 14px; margin-top: 20px; }
-        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+        .item-cat { font-size: 14px; font-weight: 700; }
+        .item-date { font-size: 11px; color: var(--hint); margin-top: 2px; }
+        .item-lead { font-size: 11px; color: var(--orange); margin-top: 2px; font-weight: 600; }
+        .item-amount { font-size: 15px; font-weight: 800; }
+        .item-amount.income { color: var(--green); }
+        .item-amount.expense { color: var(--red); }
+        .del-btn { background: transparent; border: none; font-size: 18px; color: var(--red); cursor: pointer; padding: 4px 8px; width: auto; }
+        .empty { text-align: center; color: var(--hint); font-size: 14px; margin-top: 20px; }
+        
+        /* Модальное окно */
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
         .modal.open { display: flex; }
-        .modal-content { background: var(--tg-theme-bg-color, #fff); border-radius: 16px; padding: 16px; width: 100%; max-height: 80vh; overflow-y: auto; }
-        .modal h3 { font-size: 18px; margin-bottom: 12px; }
+        .modal-content { background: var(--card); border-radius: 24px; padding: 20px; width: 100%; max-height: 80vh; overflow-y: auto; }
+        .modal h3 { font-size: 18px; margin-bottom: 16px; }
         .cat-list { margin-bottom: 12px; }
-        .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid var(--tg-theme-hint-color, #eee); }
-        .cat-row button { width: auto; padding: 4px 10px; font-size: 13px; background: transparent; color: #e74c3c; }
-        .chart-container { margin-top: 16px; padding: 10px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-radius: 12px; }
+        .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--bg); }
+        .cat-row button { width: auto; padding: 4px 10px; font-size: 12px; background: transparent; color: var(--red); }
+        
+        /* Графики */
+        .chart-container { padding: 10px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
         canvas { width: 100%; height: 220px; }
-        .chart-toggle { display: flex; gap: 6px; margin-bottom: 8px; }
-        .chart-toggle div { flex: 1; text-align: center; padding: 6px; border-radius: 8px; background: var(--tg-theme-secondary-bg-color, #ddd); font-size: 13px; cursor: pointer; opacity: 0.6; }
-        .chart-toggle div.active { opacity: 1; background: var(--tg-theme-button-color, #3390ec); color: #fff; }
-        .premium-lock { text-align: center; padding: 40px 20px; opacity: 0.6; }
-        .premium-lock h3 { color: #f39c12; margin-bottom: 8px; }
-        .premium-lock p { font-size: 14px; }
-        .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--tg-theme-secondary-bg-color, #f0f0f0); padding: 16px; text-align: center; border-top: 2px solid var(--tg-theme-button-color, #3390ec); z-index: 50; }
+        .chart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
+        .chart-toggle div { flex: 1; text-align: center; padding: 8px; border-radius: 12px; background: var(--bg); font-size: 13px; cursor: pointer; opacity: 0.6; font-weight: 600; }
+        .chart-toggle div.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
+        
+        /* Планировщик */
+        .planner-card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; box-shadow: var(--shadow); border-left: 4px solid var(--orange); }
+        .planner-card.done { border-left-color: var(--green); opacity: 0.7; }
+        .planner-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .planner-title { font-size: 15px; font-weight: 700; }
+        .planner-amount { font-size: 15px; font-weight: 800; color: var(--green); }
+        .planner-meta { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
+        .planner-actions { display: flex; gap: 8px; }
+        .planner-actions button { flex: 1; padding: 10px; font-size: 13px; border-radius: 12px; }
+        .btn-done { background: var(--green); color: #fff; }
+        .btn-cancel { background: var(--bg); color: var(--text); }
+        
+        /* Баннер блокировки */
+        .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 20px; text-align: center; border-top: 2px solid var(--accent); z-index: 50; box-shadow: 0 -4px 12px rgba(0,0,0,0.1); }
         .lock-banner.show { display: block; }
         .lock-banner p { margin-bottom: 10px; font-size: 14px; }
-        .lock-banner input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 8px; text-align: center; }
-        .lock-banner button { width: 100%; padding: 12px; border-radius: 10px; border: none; background: #3390ec; color: #fff; font-size: 15px; font-weight: 600; }
-        .sync-status { font-size: 11px; text-align: center; opacity: 0.5; margin-bottom: 8px; }
+        .lock-banner input { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--bg); margin-bottom: 10px; text-align: center; }
+        
+        .premium-lock { text-align: center; padding: 40px 20px; }
+        .premium-lock h3 { color: var(--orange); margin-bottom: 8px; font-size: 18px; }
+        .premium-lock p { font-size: 14px; color: var(--hint); }
+        
+        .sync-status { font-size: 11px; text-align: center; color: var(--hint); margin-bottom: 8px; min-height: 16px; }
     </style>
 </head>
 <body>
-    <div class="sync-status" id="syncStatus">Синхронизация...</div>
+    <div class="sync-status" id="syncStatus"></div>
 
-    <div class="tabs">
-        <div class="tab active" id="tabIncome" onclick="switchTab('income')">📈 Доходы</div>
-        <div class="tab" id="tabExpense" onclick="switchTab('expense')">📉 Расходы</div>
-        <div class="tab" id="tabChart" onclick="switchTab('chart')">📊 Графики</div>
+    <!-- Навигация: Финансы | Графики | Планировщик -->
+    <div class="nav">
+        <div class="nav-item active" id="navFinance" onclick="switchPage('finance')"><span class="icon">💰</span>Финансы</div>
+        <div class="nav-item" id="navChart" onclick="switchPage('chart')"><span class="icon">📊</span>Графики</div>
+        <div class="nav-item" id="navPlanner" onclick="switchPage('planner')"><span class="icon">📋</span>Планировщик</div>
     </div>
 
-    <div class="card" id="formCard">
-        <label>Сумма</label>
-        <input type="number" id="amount" placeholder="0" inputmode="decimal">
-        <label>Категория</label>
-        <select id="category"></select>
-        <div id="leadBlock" style="display:none;">
-            <label>Лид (откуда пришёл клиент)</label>
-            <select id="lead">
-                <option value="">— Не указан —</option>
+    <!-- СТРАНИЦА: ФИНАНСЫ -->
+    <div id="pageFinance">
+        <div class="card">
+            <div class="card-title">➕ Новая запись</div>
+            <label>Тип</label>
+            <select id="recordType" onchange="onTypeChange()">
+                <option value="income">📈 Доход</option>
+                <option value="expense">📉 Расход</option>
+            </select>
+            <label>Сумма</label>
+            <input type="number" id="amount" placeholder="0" inputmode="decimal">
+            <label>Категория</label>
+            <select id="category"></select>
+            <div id="leadBlock">
+                <label>Лид (откуда пришёл клиент)</label>
+                <select id="lead">
+                    <option value="">— Не указан —</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="VK">VK</option>
+                    <option value="Telegram">Telegram</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="Авито">Авито</option>
+                    <option value="Threads">Threads</option>
+                    <option value="Друзья">Друзья</option>
+                    <option value="Сарафанное радио">Сарафанное радио</option>
+                    <option value="Другое">Другое (ввести вручную)</option>
+                </select>
+                <input type="text" id="leadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
+            </div>
+            <label>Дата (ДД.ММ.ГГ) — необязательно</label>
+            <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
+            <button id="addBtn">Добавить запись</button>
+            <button class="btn-secondary" onclick="openCatModal()">⚙️ Управление категориями</button>
+        </div>
+
+        <div class="filters" id="periodFilters">
+            <div class="filter-btn active" onclick="setPeriod('today')">День</div>
+            <div class="filter-btn" onclick="setPeriod('week')">Неделя</div>
+            <div class="filter-btn" onclick="setPeriod('month')">Месяц</div>
+            <div class="filter-btn" onclick="setPeriod('year')">Год</div>
+            <div class="filter-btn" onclick="setPeriod('all')">Всё</div>
+        </div>
+
+        <div class="card" id="leadFilterBlock">
+            <label>Фильтр по лидам</label>
+            <select id="leadFilter" onchange="render()">
+                <option value="all">Все лиды</option>
                 <option value="Instagram">Instagram</option>
                 <option value="VK">VK</option>
                 <option value="Telegram">Telegram</option>
                 <option value="WhatsApp">WhatsApp</option>
                 <option value="TikTok">TikTok</option>
                 <option value="YouTube">YouTube</option>
+                <option value="Авито">Авито</option>
+                <option value="Threads">Threads</option>
                 <option value="Друзья">Друзья</option>
                 <option value="Сарафанное радио">Сарафанное радио</option>
-                <option value="Другое">Другое (ввести вручную)</option>
+                <option value="Другое">Другое</option>
             </select>
-            <input type="text" id="leadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
         </div>
-        <label>Дата (ДД.ММ.ГГ) — необязательно</label>
-        <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
-        <button id="addBtn">Добавить</button>
-        <button class="btn-secondary" onclick="openCatModal()">⚙️ Управление категориями</button>
+
+        <div class="summary">
+            <div class="sum-box">
+                <div class="label">Доходы</div>
+                <div class="value income" id="sumIncome">0 ₽</div>
+            </div>
+            <div class="sum-box">
+                <div class="label">Расходы</div>
+                <div class="value expense" id="sumExpense">0 ₽</div>
+            </div>
+            <div class="sum-box">
+                <div class="label">Прибыль</div>
+                <div class="value" id="sumProfit">0 ₽</div>
+            </div>
+        </div>
+
+        <div id="list"></div>
+        <div class="empty" id="empty">Пока нет записей за этот период.</div>
     </div>
 
-    <div class="filters" id="periodFilters">
-        <div class="filter-btn active" onclick="setPeriod('today')">День</div>
-        <div class="filter-btn" onclick="setPeriod('week')">Неделя</div>
-        <div class="filter-btn" onclick="setPeriod('month')">Месяц</div>
-        <div class="filter-btn" onclick="setPeriod('year')">Год</div>
-        <div class="filter-btn" onclick="setPeriod('all')">Всё</div>
-    </div>
-
-    <div class="card" id="leadFilterBlock" style="display:none;">
-        <label>Фильтр по лидам (как в Excel)</label>
-        <select id="leadFilter" onchange="render()">
-            <option value="all">Все лиды</option>
-            <option value="Instagram">Instagram</option>
-            <option value="VK">VK</option>
-            <option value="Telegram">Telegram</option>
-            <option value="WhatsApp">WhatsApp</option>
-            <option value="TikTok">TikTok</option>
-            <option value="YouTube">YouTube</option>
-            <option value="Друзья">Друзья</option>
-            <option value="Сарафанное радио">Сарафанное радио</option>
-            <option value="Другое">Другое</option>
-        </select>
-    </div>
-
-    <div class="summary" id="summaryBlock">
-        <div class="sum-box">
-            <div class="label">Доходы</div>
-            <div class="value income" id="sumIncome">0 ₽</div>
-        </div>
-        <div class="sum-box">
-            <div class="label">Расходы</div>
-            <div class="value expense" id="sumExpense">0 ₽</div>
-        </div>
-        <div class="sum-box">
-            <div class="label">Прибыль</div>
-            <div class="value" id="sumProfit">0 ₽</div>
-        </div>
-    </div>
-
-    <div id="list"></div>
-    <div class="empty" id="empty">Пока нет записей за этот период.</div>
-
-    <div id="chartPage" style="display:none;">
+    <!-- СТРАНИЦА: ГРАФИКИ (премиум) -->
+    <div id="pageChart" style="display:none;">
         <div id="premiumLockChart" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
             <p>Графики и анализ лидов доступны только в премиум-версии.</p>
@@ -146,6 +207,7 @@
         </div>
         <div id="chartContent">
             <div class="card">
+                <div class="card-title">📊 Аналитика</div>
                 <div class="chart-toggle">
                     <div class="active" id="chartMonthBtn" onclick="setChartMode('month')">Месяцы</div>
                     <div id="chartYearBtn" onclick="setChartMode('year')">Годы</div>
@@ -161,6 +223,34 @@
         </div>
     </div>
 
+    <!-- СТРАНИЦА: ПЛАНИРОВЩИК (премиум) -->
+    <div id="pagePlanner" style="display:none;">
+        <div id="premiumLockPlanner" class="premium-lock" style="display:none;">
+            <h3>🔒 Премиум-функция</h3>
+            <p>Планировщик клиентов доступен только в премиум-версии.</p>
+            <p>Оформите подписку в боте или введите промокод.</p>
+        </div>
+        <div id="plannerContent">
+            <div class="card">
+                <div class="card-title">📋 Новый заказ</div>
+                <label>Название заказа / клиент</label>
+                <input type="text" id="plannerTitle" placeholder="Например: Шкатулка для Анны">
+                <label>Сумма</label>
+                <input type="number" id="plannerAmount" placeholder="0" inputmode="decimal">
+                <label>Дата сдачи (ДД.ММ.ГГ)</label>
+                <input type="text" id="plannerDate" placeholder="ДД.ММ.ГГ">
+                <button onclick="addPlannerTask()">Добавить заказ</button>
+            </div>
+            <div class="card-title" style="margin-top:16px;">Активные заказы</div>
+            <div id="plannerList"></div>
+            <div class="empty" id="plannerEmpty">Пока нет активных заказов.</div>
+            
+            <div class="card-title" style="margin-top:16px;">Выполненные</div>
+            <div id="plannerDoneList"></div>
+        </div>
+    </div>
+
+    <!-- Модальное окно категорий -->
     <div class="modal" id="catModal">
         <div class="modal-content">
             <h3>Категории</h3>
@@ -174,6 +264,7 @@
                 <option value="blacksmith">Кузнечная мастерская</option>
                 <option value="leather">Кожевенная мастерская</option>
                 <option value="ceramics">Студия керамики</option>
+                <option value="tattoo">Тату-мастерская</option>
                 <option value="custom">Своя подборка</option>
             </select>
             <div id="catList" class="cat-list"></div>
@@ -183,6 +274,7 @@
         </div>
     </div>
 
+    <!-- Баннер блокировки -->
     <div class="lock-banner" id="lockBanner">
         <p>⏰ Пробный период (10 дней) закончился.</p>
         <p>Введите промокод или оформите подписку в боте.</p>
@@ -195,11 +287,9 @@
         tg.ready();
         tg.expand();
 
-        // === СТАТУС ПРЕМИУМА (пока тестовый, потом от бота) ===
-        let isPremium = true;
+        let isPremium = true; // TODO: получать от бота
 
-        // === Состояние ===
-        let currentTab = 'income';
+        let currentPage = 'finance';
         let currentPeriod = 'today';
         let chartMode = 'month';
         let chartType = 'finance';
@@ -212,31 +302,31 @@
             blacksmith: ['Металл', 'Уголь', 'Масло', 'Инструмент', 'Защита', 'Прочее'],
             leather: ['Кожа', 'Нитки', 'Клей', 'Фурнитура', 'Инструмент', 'Краска', 'Прочее'],
             ceramics: ['Глина', 'Глазурь', 'Печь', 'Инструмент', 'Краски', 'Прочее'],
+            tattoo: ['Краска', 'Иглы', 'Машинка', 'Расходники', 'Дезинфекция', 'Эскизы', 'Прочее'],
             custom: ['Материалы', 'Инструмент', 'Аренда', 'Транспорт', 'Реклама', 'Прочее']
         };
 
-        // === Загрузка данных из localStorage (кэш) ===
         let data = JSON.parse(localStorage.getItem('masterData') || 'null') || {
             records: [],
             categories: {
                 expense: templates.custom.slice(),
                 income: ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
-            }
+            },
+            planner: []
         };
 
         function saveLocal() { 
             localStorage.setItem('masterData', JSON.stringify(data)); 
         }
 
-        // === Синхронизация с ботом через sendData ===
         function syncToBot(action, payload = {}) {
             const message = JSON.stringify({ action, ...payload, data });
             tg.sendData(message);
-            document.getElementById('syncStatus').textContent = 'Данные отправлены на сервер';
+            document.getElementById('syncStatus').textContent = '✓ Синхронизировано';
             setTimeout(() => { document.getElementById('syncStatus').textContent = ''; }, 2000);
         }
 
-        // === Пробный период и промокод (клиентская часть) ===
+        // === Пробный период ===
         const TRIAL_DAYS = 10;
         const PROMO_CODE = "HALYAVA";
 
@@ -265,7 +355,6 @@
                 subscription.isPromoActivated = true;
                 saveSubscription();
                 document.getElementById('lockBanner').classList.remove('show');
-                document.getElementById('formCard').style.display = 'block';
                 checkAccess();
                 syncToBot('promo_activated', { code });
                 tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
@@ -277,28 +366,23 @@
         function checkAccess() {
             if (!isTrialActive()) {
                 document.getElementById('lockBanner').classList.add('show');
-                document.getElementById('formCard').style.display = 'none';
             } else {
                 document.getElementById('lockBanner').classList.remove('show');
-                document.getElementById('formCard').style.display = 'block';
             }
         }
 
-        function switchTab(tab) {
-            currentTab = tab;
-            document.getElementById('tabIncome').classList.toggle('active', tab === 'income');
-            document.getElementById('tabExpense').classList.toggle('active', tab === 'expense');
-            document.getElementById('tabChart').classList.toggle('active', tab === 'chart');
-
-            if (tab === 'chart') {
-                document.getElementById('formCard').style.display = 'none';
-                document.getElementById('periodFilters').style.display = 'none';
-                document.getElementById('leadFilterBlock').style.display = 'none';
-                document.getElementById('summaryBlock').style.display = 'none';
-                document.getElementById('list').style.display = 'none';
-                document.getElementById('empty').style.display = 'none';
-                document.getElementById('chartPage').style.display = 'block';
-
+        // === Навигация ===
+        function switchPage(page) {
+            currentPage = page;
+            document.getElementById('navFinance').classList.toggle('active', page === 'finance');
+            document.getElementById('navChart').classList.toggle('active', page === 'chart');
+            document.getElementById('navPlanner').classList.toggle('active', page === 'planner');
+            
+            document.getElementById('pageFinance').style.display = page === 'finance' ? 'block' : 'none';
+            document.getElementById('pageChart').style.display = page === 'chart' ? 'block' : 'none';
+            document.getElementById('pagePlanner').style.display = page === 'planner' ? 'block' : 'none';
+            
+            if (page === 'chart') {
                 if (!isPremium) {
                     document.getElementById('premiumLockChart').style.display = 'block';
                     document.getElementById('chartContent').style.display = 'none';
@@ -307,34 +391,35 @@
                     document.getElementById('chartContent').style.display = 'block';
                     drawChart();
                 }
-            } else {
-                document.getElementById('formCard').style.display = 'block';
-                document.getElementById('periodFilters').style.display = 'flex';
-                document.getElementById('summaryBlock').style.display = 'flex';
-                document.getElementById('list').style.display = 'block';
-                document.getElementById('chartPage').style.display = 'none';
-
-                if (tab === 'income' && isPremium) {
-                    document.getElementById('leadFilterBlock').style.display = 'block';
+            }
+            if (page === 'planner') {
+                if (!isPremium) {
+                    document.getElementById('premiumLockPlanner').style.display = 'block';
+                    document.getElementById('plannerContent').style.display = 'none';
                 } else {
-                    document.getElementById('leadFilterBlock').style.display = 'none';
+                    document.getElementById('premiumLockPlanner').style.display = 'none';
+                    document.getElementById('plannerContent').style.display = 'block';
+                    renderPlanner();
                 }
-
-                document.getElementById('leadBlock').style.display = tab === 'income' ? 'block' : 'none';
-
-                renderCategories();
+            }
+            if (page === 'finance') {
                 render();
             }
         }
 
+        function onTypeChange() {
+            const type = document.getElementById('recordType').value;
+            document.getElementById('leadBlock').style.display = type === 'income' ? 'block' : 'none';
+            renderCategories();
+        }
+
         function setPeriod(p) {
             currentPeriod = p;
-            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('#periodFilters .filter-btn').forEach(b => b.classList.remove('active'));
             event.target.classList.add('active');
             render();
         }
 
-        // === НЕДЕЛЯ С ПОНЕДЕЛЬНИКА ===
         function getPeriodStart() {
             const now = new Date();
             if (currentPeriod === 'today') {
@@ -360,9 +445,10 @@
         }
 
         function renderCategories() {
+            const type = document.getElementById('recordType').value;
             const sel = document.getElementById('category');
             sel.innerHTML = '';
-            data.categories[currentTab].forEach(c => {
+            data.categories[type].forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c; opt.textContent = c;
                 sel.appendChild(opt);
@@ -377,17 +463,18 @@
             document.getElementById('catModal').classList.remove('open');
         }
         function renderCatList() {
+            const type = document.getElementById('recordType').value;
             const list = document.getElementById('catList');
             list.innerHTML = '';
-            data.categories[currentTab].forEach((c, i) => {
+            data.categories[type].forEach((c, i) => {
                 const row = document.createElement('div');
                 row.className = 'cat-row';
                 row.innerHTML = `<span>${c}</span>`;
                 const btn = document.createElement('button');
                 btn.textContent = 'Удалить';
                 btn.onclick = () => {
-                    if (data.categories[currentTab].length <= 1) { tg.showAlert('Должна остаться хотя бы одна категория'); return; }
-                    data.categories[currentTab].splice(i, 1);
+                    if (data.categories[type].length <= 1) { tg.showAlert('Должна остаться хотя бы одна категория'); return; }
+                    data.categories[type].splice(i, 1);
                     saveLocal(); renderCatList(); renderCategories(); render();
                     syncToBot('categories_updated');
                 };
@@ -396,11 +483,12 @@
             });
         }
         function addCategory() {
+            const type = document.getElementById('recordType').value;
             const input = document.getElementById('newCat');
             const name = input.value.trim();
             if (!name) return;
-            if (data.categories[currentTab].includes(name)) { tg.showAlert('Такая категория уже есть'); return; }
-            data.categories[currentTab].push(name);
+            if (data.categories[type].includes(name)) { tg.showAlert('Такая категория уже есть'); return; }
+            data.categories[type].push(name);
             input.value = '';
             saveLocal(); renderCatList(); renderCategories();
             syncToBot('categories_updated');
@@ -409,11 +497,12 @@
         function applyTemplate() {
             const key = document.getElementById('templateSelect').value;
             if (!key) return;
-            if (currentTab !== 'expense') { tg.showAlert('Шаблоны доступны только для расходов'); return; }
+            const type = document.getElementById('recordType').value;
+            if (type !== 'expense') { tg.showAlert('Шаблоны доступны только для расходов'); return; }
             data.categories.expense = templates[key].slice();
             saveLocal(); renderCatList(); renderCategories(); render();
             syncToBot('categories_updated');
-            tg.showAlert('Категории обновлены. Можно добавить свои.');
+            tg.showAlert('Категории обновлены.');
         }
 
         document.getElementById('lead')?.addEventListener('change', function() {
@@ -432,6 +521,7 @@
                 return;
             }
 
+            const type = document.getElementById('recordType').value;
             const amountInput = document.getElementById('amount');
             const dateInput = document.getElementById('dateInput');
             const category = document.getElementById('category').value;
@@ -439,7 +529,7 @@
             if (!amount || amount <= 0) { tg.showAlert('Введите корректную сумму'); return; }
 
             let lead = '';
-            if (currentTab === 'income') {
+            if (type === 'income') {
                 const leadSelect = document.getElementById('lead');
                 if (leadSelect.value === 'Другое') {
                     lead = document.getElementById('leadCustom').value.trim() || 'Другое';
@@ -463,7 +553,7 @@
 
             const newRecord = {
                 id: Date.now(),
-                type: currentTab,
+                type: type,
                 amount: amount,
                 category: category,
                 lead: lead,
@@ -484,11 +574,9 @@
             const start = getPeriodStart();
             let filtered = data.records.filter(r => new Date(r.date) >= start);
 
-            if (currentTab === 'income' && isPremium) {
-                const leadFilter = document.getElementById('leadFilter').value;
-                if (leadFilter !== 'all') {
-                    filtered = filtered.filter(r => r.lead === leadFilter);
-                }
+            const leadFilter = document.getElementById('leadFilter').value;
+            if (leadFilter !== 'all') {
+                filtered = filtered.filter(r => r.lead === leadFilter);
             }
 
             const income = filtered.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
@@ -502,7 +590,7 @@
 
             const list = document.getElementById('list');
             list.innerHTML = '';
-            const current = filtered.filter(r => r.type === currentTab).sort((a,b) => new Date(b.date) - new Date(a.date));
+            const current = filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
 
             if (current.length === 0) {
                 document.getElementById('empty').style.display = 'block';
@@ -529,7 +617,6 @@
                         data.records = data.records.filter(x => x.id !== r.id);
                         saveLocal(); render();
                         syncToBot('delete_record', { recordId: r.id });
-                        if (currentTab === 'chart') drawChart();
                     };
                     div.appendChild(del);
                     list.appendChild(div);
@@ -537,6 +624,119 @@
             }
         }
 
+        // === Планировщик ===
+        function addPlannerTask() {
+            if (!isTrialActive()) {
+                tg.showAlert('Пробный период закончился. Введите промокод или оформите подписку.');
+                return;
+            }
+            const title = document.getElementById('plannerTitle').value.trim();
+            const amount = parseFloat(document.getElementById('plannerAmount').value);
+            const dateStr = document.getElementById('plannerDate').value.trim();
+            
+            if (!title || !amount) { tg.showAlert('Заполните название и сумму'); return; }
+            
+            let date = null;
+            if (dateStr) {
+                const parts = dateStr.split('.');
+                if (parts.length === 3) {
+                    const d = parseInt(parts[0], 10);
+                    const m = parseInt(parts[1], 10) - 1;
+                    let y = parseInt(parts[2], 10);
+                    if (y < 100) y += 2000;
+                    date = new Date(y, m, d).toISOString();
+                }
+            }
+            
+            const task = {
+                id: Date.now(),
+                title,
+                amount,
+                date,
+                done: false,
+                createdAt: new Date().toISOString()
+            };
+            data.planner.push(task);
+            saveLocal();
+            syncToBot('add_planner_task', { task });
+            
+            document.getElementById('plannerTitle').value = '';
+            document.getElementById('plannerAmount').value = '';
+            document.getElementById('plannerDate').value = '';
+            renderPlanner();
+        }
+
+        function renderPlanner() {
+            const active = data.planner.filter(t => !t.done);
+            const done = data.planner.filter(t => t.done);
+            
+            const activeList = document.getElementById('plannerList');
+            const doneList = document.getElementById('plannerDoneList');
+            activeList.innerHTML = '';
+            doneList.innerHTML = '';
+            
+            document.getElementById('plannerEmpty').style.display = active.length === 0 ? 'block' : 'none';
+            
+            active.forEach(t => {
+                const div = document.createElement('div');
+                div.className = 'planner-card';
+                const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
+                div.innerHTML = `
+                    <div class="planner-header">
+                        <div class="planner-title">${t.title}</div>
+                        <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
+                    </div>
+                    <div class="planner-meta">Срок: ${dateStr}</div>
+                    <div class="planner-actions">
+                        <button class="btn-done" onclick="completeTask(${t.id})">✓ Выполнено</button>
+                        <button class="btn-cancel" onclick="deleteTask(${t.id})">✕ Отменить</button>
+                    </div>
+                `;
+                activeList.appendChild(div);
+            });
+            
+            done.forEach(t => {
+                const div = document.createElement('div');
+                div.className = 'planner-card done';
+                div.innerHTML = `
+                    <div class="planner-header">
+                        <div class="planner-title">${t.title}</div>
+                        <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
+                    </div>
+                `;
+                doneList.appendChild(div);
+            });
+        }
+
+        function completeTask(id) {
+            const task = data.planner.find(t => t.id === id);
+            if (!task) return;
+            task.done = true;
+            
+            // Добавляем как доход
+            const newRecord = {
+                id: Date.now(),
+                type: 'income',
+                amount: task.amount,
+                category: 'Заказ',
+                lead: '',
+                date: new Date().toISOString()
+            };
+            data.records.push(newRecord);
+            saveLocal();
+            syncToBot('complete_planner_task', { taskId: id, record: newRecord });
+            renderPlanner();
+            render();
+        }
+
+        function deleteTask(id) {
+            data.planner = data.planner.filter(t => t.id !== id);
+            saveLocal();
+            syncToBot('delete_planner_task', { taskId: id });
+            renderPlanner();
+        }
+
+        // === Графики ===
         function setChartMode(mode) {
             chartMode = mode;
             document.getElementById('chartMonthBtn').classList.toggle('active', mode === 'month');
@@ -587,7 +787,7 @@
 
             const { keys, map } = getAggregated();
             if (keys.length === 0) {
-                ctx.fillStyle = '#888';
+                ctx.fillStyle = '#8e8e93';
                 ctx.font = '14px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText('Нет данных для графика', rect.width / 2, rect.height / 2);
@@ -608,9 +808,9 @@
                     const incH = (map[k].income / maxVal) * h;
                     const expH = (map[k].expense / maxVal) * h;
 
-                    ctx.fillStyle = '#2ecc71';
+                    ctx.fillStyle = '#00b894';
                     ctx.fillRect(x - barW - 2, pad.top + h - incH, barW, incH);
-                    ctx.fillStyle = '#e74c3c';
+                    ctx.fillStyle = '#e17055';
                     ctx.fillRect(x + 2, pad.top + h - expH, barW, expH);
 
                     ctx.fillStyle = getComputedStyle(document.body).color;
@@ -622,16 +822,16 @@
 
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillStyle = '#2ecc71';
+                ctx.fillStyle = '#00b894';
                 ctx.fillText('■ Доходы', pad.left, 12);
-                ctx.fillStyle = '#e74c3c';
+                ctx.fillStyle = '#e17055';
                 ctx.fillText('■ Расходы', pad.left + 80, 12);
             } else {
                 const allLeads = new Set();
                 keys.forEach(k => Object.keys(map[k].leads).forEach(l => allLeads.add(l)));
                 const leadsArr = Array.from(allLeads);
                 if (leadsArr.length === 0) {
-                    ctx.fillStyle = '#888';
+                    ctx.fillStyle = '#8e8e93';
                     ctx.font = '14px sans-serif';
                     ctx.textAlign = 'center';
                     ctx.fillText('Нет данных по лидам', rect.width / 2, rect.height / 2);
@@ -641,7 +841,7 @@
                 keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
                 const groupW = w / keys.length;
                 const barW = Math.min(groupW * 0.8 / leadsArr.length, 20);
-                const colors = ['#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#e74c3c', '#f39c12', '#2ecc71', '#34495e'];
+                const colors = ['#6c5ce7', '#00b894', '#e17055', '#fdcb6e', '#0984e3', '#e84393', '#00cec9', '#636e72'];
                 keys.forEach((k, i) => {
                     const x = pad.left + i * groupW + groupW / 2;
                     leadsArr.forEach((l, j) => {
@@ -652,23 +852,24 @@
                         ctx.fillRect(bx, pad.top + h - barH, barW - 1, barH);
                     });
                 });
-                ctx.font = '11px sans-serif';
+                ctx.font = '10px sans-serif';
                 ctx.textAlign = 'left';
                 leadsArr.forEach((l, j) => {
                     ctx.fillStyle = colors[j % colors.length];
-                    ctx.fillText('■ ' + l, pad.left + j * 70, 12);
+                    ctx.fillText('■ ' + l, pad.left + j * 65, 12);
                 });
             }
         }
 
         window.addEventListener('resize', () => {
-            if (document.getElementById('chartPage').style.display !== 'none') drawChart();
+            if (currentPage === 'chart') drawChart();
         });
 
         // === Инициализация ===
         renderCategories();
         checkAccess();
         render();
+        renderPlanner();
     </script>
 </body>
 </html>
