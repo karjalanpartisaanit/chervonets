@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://karjalanpartisaanit.github.io/chervonets/"
+WEB_APP_URL = "https://f5444f16.chervonets.pages.dev"
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
