@@ -32,6 +32,7 @@
         button { width: 100%; padding: 14px; border-radius: 14px; border: none; background: var(--accent); color: var(--accent-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
         button:active { transform: scale(0.98); }
         .btn-secondary { background: var(--bg); color: var(--text); margin-top: 8px; }
+        .btn-premium { background: var(--orange); color: #1a1a2e; }
         .btn-small { width: auto; padding: 8px 14px; font-size: 13px; }
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
         .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; opacity: 0.6; font-weight: 600; box-shadow: var(--shadow); }
@@ -80,7 +81,7 @@
         .lock-banner input { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--bg); margin-bottom: 10px; text-align: center; }
         .premium-lock { text-align: center; padding: 40px 20px; }
         .premium-lock h3 { color: var(--orange); margin-bottom: 8px; font-size: 18px; }
-        .premium-lock p { font-size: 14px; color: var(--hint); }
+        .premium-lock p { font-size: 14px; color: var(--hint); margin-bottom: 16px; }
         .sync-status { font-size: 11px; text-align: center; color: var(--hint); margin-bottom: 8px; min-height: 16px; }
     </style>
 </head>
@@ -178,7 +179,7 @@
         <div id="premiumLockChart" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
             <p>Графики и анализ лидов доступны только в премиум-версии.</p>
-            <p>Оформите подписку в боте или введите промокод.</p>
+            <button class="btn-premium" onclick="openPremium()">💫 Оформить премиум</button>
         </div>
         <div id="chartContent">
             <div class="card">
@@ -202,7 +203,7 @@
         <div id="premiumLockPlanner" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
             <p>Планировщик клиентов доступен только в премиум-версии.</p>
-            <p>Оформите подписку в боте или введите промокод.</p>
+            <button class="btn-premium" onclick="openPremium()">💫 Оформить премиум</button>
         </div>
         <div id="plannerContent">
             <div class="card">
@@ -252,6 +253,7 @@
         <p>Введите промокод или оформите подписку в боте.</p>
         <input type="text" id="promoInput" placeholder="Промокод">
         <button onclick="applyPromo()">Применить</button>
+        <button class="btn-premium" onclick="openPremium()" style="margin-top:8px;">💫 Оформить премиум</button>
     </div>
 
     <script>
@@ -260,8 +262,7 @@
         tg.expand();
 
         // ⬇️⬇️⬇️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬇️⬇️⬇️
-        // Номер строки: 419 (если считать от <!DOCTYPE html>)
-        const API_URL = "web-production-4aa72718.up.railway.app"; // ← ЗАМЕНИТЕ ЭТУ СТРОКУ
+        const API_URL = web-production-4aa72718.up.railway.app; // ← ЗАМЕНИТЕ ЭТУ СТРОКУ
         // ⬆️⬆️⬆️ ВСТАВЬТЕ ССЫЛКУ ОТ RAILWAY СЮДА ⬆️⬆️⬆️
 
         let isPremium = false;
@@ -325,6 +326,7 @@
                 render();
                 renderPlanner();
                 checkAccess();
+                updatePremiumButtons();
                 
             } catch (e) {
                 console.error('Ошибка загрузки:', e);
@@ -340,6 +342,7 @@
             render();
             renderPlanner();
             checkAccess();
+            updatePremiumButtons();
         }
 
         async function sendToServer(endpoint, payload) {
@@ -354,19 +357,37 @@
             } catch (e) { console.error('Ошибка отправки:', e); }
         }
 
-        const PROMO_CODE = "HALYAVA";
+        // === ПРОМОКОДЫ ===
+        const PROMO_CODES = ["HALYAVA", "RAZRAB"];
 
         function applyPromo() {
             const input = document.getElementById('promoInput');
             const code = input.value.trim().toUpperCase();
-            if (code === PROMO_CODE) {
+            if (PROMO_CODES.includes(code)) {
                 sendToServer('activate_promo', { code });
                 isPremium = true;
                 document.getElementById('lockBanner').classList.remove('show');
                 checkAccess();
-                tg.showAlert('Промокод активирован! Доступ открыт навсегда.');
+                updatePremiumButtons();
+                tg.showAlert('Промокод активирован! Премиум-доступ открыт навсегда.');
             } else {
                 tg.showAlert('Неверный промокод');
+            }
+        }
+
+        // === КНОПКА "ОФОРМИТЬ ПРЕМИУМ" ===
+        function openPremium() {
+            // Открываем чат с ботом и отправляем команду /premium
+            tg.showAlert('Перейдите в чат с ботом и нажмите кнопку «💫 Оформить премиум»');
+            // Альтернатива: закрыть Mini App и открыть бота
+            tg.close();
+        }
+
+        function updatePremiumButtons() {
+            // Если премиум активен — скрываем кнопки блокировки
+            if (isPremium) {
+                document.getElementById('premiumLockChart').style.display = 'none';
+                document.getElementById('premiumLockPlanner').style.display = 'none';
             }
         }
 
