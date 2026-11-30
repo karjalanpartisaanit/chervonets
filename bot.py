@@ -19,7 +19,8 @@ TEMP_PROMO = "POTESTIM"
 TEMP_PROMO_DAYS = 3
 
 # ===== БАЗА ДАННЫХ =====
-conn = sqlite3.connect('users.db', check_same_thread=False)
+DB_PATH = "/data/users.db"
+conn = sqlite3.connect(DB_PATH, check_same_thread=False)
 cursor = conn.cursor()
 
 # Таблица users
