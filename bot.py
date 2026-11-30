@@ -10,11 +10,13 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://1f7cc809.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
+WEB_APP_URL = "https://8a511e03.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
-PROMO_CODES = ["HALYAVA", "RAZRAB"]
+PROMO_CODES = ["HALYAVA", "RAZRAB"]  # бессрочные промокоды
+TEMP_PROMO = "POTESTIM"  # временный промокод на 3 дня
+TEMP_PROMO_DAYS = 3
 
 # ===== БАЗА ДАННЫХ =====
 conn = sqlite3.connect('users.db', check_same_thread=False)
@@ -34,6 +36,7 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     amount REAL,
     category TEXT,
     lead TEXT,
+    comment TEXT DEFAULT '',
     date TEXT,
     created_at TEXT
 )''')
@@ -51,6 +54,7 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
     title TEXT,
     amount REAL,
     date TEXT,
+    time TEXT DEFAULT '',
     done INTEGER DEFAULT 0,
     created_at TEXT
 )''')
@@ -92,8 +96,8 @@ def is_premium(user):
     return False
 
 def get_user_data(user_id):
-    cursor.execute("SELECT id, type, amount, category, lead, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
-    records = [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "date": r[5]} for r in cursor.fetchall()]
+    cursor.execute("SELECT id, type, amount, category, lead, comment, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
+    records = [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "comment": r[5] or "", "date": r[6]} for r in cursor.fetchall()]
     
     cursor.execute("SELECT type, name FROM categories WHERE user_id = ?", (user_id,))
     categories = {"expense": [], "income": []}
@@ -105,8 +109,8 @@ def get_user_data(user_id):
     if not categories["income"]:
         categories["income"] = ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
     
-    cursor.execute("SELECT id, title, amount, date, done FROM planner WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
-    planner = [{"id": r[0], "title": r[1], "amount": r[2], "date": r[3], "done": bool(r[4])} for r in cursor.fetchall()]
+    cursor.execute("SELECT id, title, amount, date, time, done FROM planner WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
+    planner = [{"id": r[0], "title": r[1], "amount": r[2], "date": r[3], "time": r[4] or "", "done": bool(r[5])} for r in cursor.fetchall()]
     
     return {"records": records, "categories": categories, "planner": planner}
 
@@ -148,8 +152,8 @@ async def handle_add_record(request):
         if not user_id or not record:
             return web.json_response({"error": "user_id and record required"}, status=400)
         cursor.execute(
-            "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+            "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, comment, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], datetime.now().isoformat())
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -164,8 +168,8 @@ async def handle_edit_record(request):
         if not user_id or not record:
             return web.json_response({"error": "user_id and record required"}, status=400)
         cursor.execute(
-            "UPDATE records SET type=?, amount=?, category=?, lead=?, date=? WHERE id=? AND user_id=?",
-            (record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], record["id"], user_id)
+            "UPDATE records SET type=?, amount=?, category=?, lead=?, comment=?, date=? WHERE id=? AND user_id=?",
+            (record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], record["id"], user_id)
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -209,8 +213,8 @@ async def handle_add_planner(request):
         if not user_id or not task:
             return web.json_response({"error": "user_id and task required"}, status=400)
         cursor.execute(
-            "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (task["id"], user_id, task["title"], task["amount"], task.get("date"), 0, datetime.now().isoformat())
+            "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, time, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (task["id"], user_id, task["title"], task["amount"], task.get("date"), task.get("time", ""), 0, datetime.now().isoformat())
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -228,8 +232,8 @@ async def handle_complete_planner(request):
         cursor.execute("UPDATE planner SET done = 1 WHERE id = ? AND user_id = ?", (task_id, user_id))
         if record:
             cursor.execute(
-                "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record["date"], datetime.now().isoformat())
+                "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, comment, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], datetime.now().isoformat())
             )
         conn.commit()
         return web.json_response({"ok": True})
@@ -256,11 +260,30 @@ async def handle_activate_promo(request):
         code = payload.get("code", "").upper()
         if not user_id:
             return web.json_response({"error": "user_id required"}, status=400)
-        if code not in PROMO_CODES:
-            return web.json_response({"error": "invalid promo code"}, status=400)
-        cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
-        conn.commit()
-        return web.json_response({"ok": True})
+        
+        # Бессрочные промокоды
+        if code in PROMO_CODES:
+            cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
+            conn.commit()
+            return web.json_response({"ok": True, "type": "permanent"})
+        
+        # Временный промокод POTESTIM на 3 дня
+        if code == TEMP_PROMO:
+            user = get_user(user_id)
+            if not user:
+                user = create_user(user_id)
+            now = datetime.now()
+            # Если уже есть paid_until в будущем — продлеваем от него
+            if user["paid_until"]:
+                start_date = max(now, datetime.fromisoformat(user["paid_until"]))
+            else:
+                start_date = now
+            new_until = start_date + timedelta(days=TEMP_PROMO_DAYS)
+            cursor.execute("UPDATE users SET paid_until = ? WHERE user_id = ?", (new_until.isoformat(), user_id))
+            conn.commit()
+            return web.json_response({"ok": True, "type": "temporary", "until": new_until.isoformat()})
+        
+        return web.json_response({"error": "invalid promo code"}, status=400)
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -312,7 +335,8 @@ async def premium_button(message: types.Message):
     await message.answer(
         f"💎 Премиум-доступ открывает:\n"
         f"• 📊 Графики и анализ лидов\n"
-        f"• 📋 Планировщик заказов\n"
+        f"• 📋 Планировщик заказов с точным временем\n"
+        f"• 🏆 Топ товаров по продажам\n"
         f"• 🚀 Приоритетную поддержку\n\n"
         f"Стоимость: {PRICE_STARS} Stars (~150 ₽) в месяц.",
         reply_markup=keyboard
@@ -323,7 +347,7 @@ async def send_invoice(callback: types.CallbackQuery):
     await bot.send_invoice(
         chat_id=callback.from_user.id,
         title="Премиум-доступ к учёту",
-        description="Подписка на 30 дней. Графики, анализ лидов, планировщик.",
+        description="Подписка на 30 дней. Графики, анализ лидов, топ товаров, планировщик.",
         payload="sub_30",
         currency="XTR",
         prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
@@ -353,20 +377,37 @@ async def payment_confirmed(message: types.Message):
     
     await message.answer(f"✅ Оплата получена! Премиум-доступ продлён до {new_until.strftime('%d.%m.%Y')}.")
 
-@dp.message(F.text.upper().in_(PROMO_CODES))
+@dp.message(F.text.upper().in_(PROMO_CODES + [TEMP_PROMO]))
 async def apply_promo(message: types.Message):
     user_id = message.from_user.id
     user = get_user(user_id)
     if not user:
         user = create_user(user_id)
     
-    if user["promo"] == 1:
-        await message.answer("Вы уже активировали промокод.")
+    code = message.text.upper()
+    
+    # Бессрочные промокоды
+    if code in PROMO_CODES:
+        if user["promo"] == 1:
+            await message.answer("Вы уже активировали бессрочный промокод.")
+            return
+        cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
+        conn.commit()
+        await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
         return
     
-    cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
-    conn.commit()
-    await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
+    # Временный промокод POTESTIM
+    if code == TEMP_PROMO:
+        now = datetime.now()
+        if user["paid_until"]:
+            start_date = max(now, datetime.fromisoformat(user["paid_until"]))
+        else:
+            start_date = now
+        new_until = start_date + timedelta(days=TEMP_PROMO_DAYS)
+        cursor.execute("UPDATE users SET paid_until = ? WHERE user_id = ?", (new_until.isoformat(), user_id))
+        conn.commit()
+        await message.answer(f"✅ Промокод активирован! Премиум-доступ открыт на {TEMP_PROMO_DAYS} дня (до {new_until.strftime('%d.%m.%Y %H:%M')}).")
+        return
 
 # ===== ЗАПУСК =====
 async def start_http_server():
