@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rukami — учёт и планирование</title>
+    <title>CHERVONETS — учёт и планирование</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
@@ -61,7 +61,7 @@
         .item-cat { font-size: 14px; font-weight: 700; }
         .item-date { font-size: 11px; color: var(--hint); margin-top: 2px; }
         .item-lead { font-size: 11px; color: var(--gold-light); margin-top: 2px; font-weight: 600; }
-        .item-comment { font-size: 11px; color: var(--hint); margin-top: 2px; font-style: italic; }
+        .item-product { font-size: 11px; color: var(--gold); margin-top: 2px; font-weight: 600; }
         .item-amount { font-size: 15px; font-weight: 800; }
         .item-amount.income { color: var(--green); }
         .item-amount.expense { color: var(--red); }
@@ -107,7 +107,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>RUKAMI</h1>
+        <h1>CHERVONETS</h1>
         <p>учёт и планирование для мастеров</p>
     </div>
     <div class="sync-status" id="syncStatus">Загрузка данных...</div>
@@ -148,8 +148,10 @@
                 </select>
                 <input type="text" id="leadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
             </div>
-            <label>Комментарий (необязательно)</label>
-            <textarea id="comment" placeholder="Например: Шкатулка из дуба, заказ №12"></textarea>
+            <div id="productBlock">
+                <label>Товар (что продано)</label>
+                <input type="text" id="product" placeholder="Например: Картина, Рисунок, Шкатулка">
+            </div>
             <label>Дата (ДД.ММ.ГГ) — необязательно</label>
             <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
             <button id="addBtn">Добавить запись</button>
@@ -303,8 +305,10 @@
                 </select>
                 <input type="text" id="editLeadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
             </div>
-            <label>Комментарий</label>
-            <textarea id="editComment" placeholder="Комментарий"></textarea>
+            <div id="editProductBlock">
+                <label>Товар</label>
+                <input type="text" id="editProduct" placeholder="Название товара">
+            </div>
             <label>Дата (ДД.ММ.ГГ)</label>
             <input type="text" id="editDate" placeholder="ДД.ММ.ГГ">
             <button onclick="saveEdit()">Сохранить</button>
@@ -436,7 +440,7 @@
                 document.getElementById('lockBanner').classList.remove('show');
                 checkAccess();
                 updatePremiumButtons();
-                tg.showAlert('Промокод активирован! Премиум-доступ открыт навсегда.');
+                tg.showAlert('Промокод активирован!');
             } else {
                 tg.showAlert('Неверный промокод');
             }
@@ -499,6 +503,7 @@
         function onTypeChange() {
             const type = document.getElementById('recordType').value;
             document.getElementById('leadBlock').style.display = type === 'income' ? 'block' : 'none';
+            document.getElementById('productBlock').style.display = type === 'income' ? 'block' : 'none';
             renderCategories();
         }
 
@@ -601,7 +606,7 @@
             const amountInput = document.getElementById('amount');
             const dateInput = document.getElementById('dateInput');
             const category = document.getElementById('category').value;
-            const comment = document.getElementById('comment').value.trim();
+            const product = document.getElementById('product').value.trim();
             const amount = parseFloat(amountInput.value);
             if (!amount || amount <= 0) { tg.showAlert('Введите корректную сумму'); return; }
 
@@ -634,7 +639,7 @@
                 amount: amount,
                 category: category,
                 lead: lead,
-                comment: comment,
+                product: type === 'income' ? product : '',
                 date: date.toISOString()
             };
             data.records.push(newRecord);
@@ -643,7 +648,7 @@
 
             amountInput.value = '';
             dateInput.value = '';
-            document.getElementById('comment').value = '';
+            document.getElementById('product').value = '';
             if (document.getElementById('leadCustom')) document.getElementById('leadCustom').value = '';
             render();
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
@@ -654,7 +659,7 @@
             if (!record) return;
             document.getElementById('editId').value = id;
             document.getElementById('editAmount').value = record.amount;
-            document.getElementById('editComment').value = record.comment || '';
+            document.getElementById('editProduct').value = record.product || '';
             document.getElementById('editDate').value = new Date(record.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.');
             
             const editCat = document.getElementById('editCategory');
@@ -669,6 +674,7 @@
             const editLead = document.getElementById('editLead');
             editLead.value = record.lead || '';
             document.getElementById('editLeadBlock').style.display = record.type === 'income' ? 'block' : 'none';
+            document.getElementById('editProductBlock').style.display = record.type === 'income' ? 'block' : 'none';
             
             document.getElementById('editModal').classList.add('open');
         }
@@ -687,7 +693,7 @@
             
             record.amount = amount;
             record.category = document.getElementById('editCategory').value;
-            record.comment = document.getElementById('editComment').value.trim();
+            record.product = document.getElementById('editProduct').value.trim();
             
             let lead = '';
             if (record.type === 'income') {
@@ -759,13 +765,13 @@
                     const d = new Date(r.date);
                     const dateStr = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
                     const leadStr = r.lead ? `<div class="item-lead">Лид: ${r.lead}</div>` : '';
-                    const commentStr = r.comment ? `<div class="item-comment">💬 ${r.comment}</div>` : '';
+                    const productStr = r.product ? `<div class="item-product">🛍 ${r.product}</div>` : '';
                     div.innerHTML = `
                         <div class="item-info">
                             <div class="item-cat">${r.category}</div>
                             <div class="item-date">${dateStr}</div>
                             ${leadStr}
-                            ${commentStr}
+                            ${productStr}
                         </div>
                         <div class="item-amount ${r.type}">${r.type === 'income' ? '+' : '-'}${r.amount.toLocaleString('ru-RU')} ₽</div>
                         <div class="item-actions">
@@ -881,7 +887,7 @@
                 amount: task.amount,
                 category: 'Заказ',
                 lead: '',
-                comment: task.title,
+                product: task.title,
                 date: new Date().toISOString()
             };
             data.records.push(newRecord);
@@ -927,7 +933,7 @@
                 if (r.type === 'income') {
                     map[key].income += r.amount;
                     if (r.lead) map[key].leads[r.lead] = (map[key].leads[r.lead] || 0) + 1;
-                    if (r.category) map[key].products[r.category] = (map[key].products[r.category] || 0) + r.amount;
+                    if (r.product) map[key].products[r.product] = (map[key].products[r.product] || 0) + 1;
                 } else {
                     map[key].expense += r.amount;
                 }
@@ -1016,7 +1022,6 @@
                 let maxVal = 1;
                 keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
                 
-                // Вертикальная ось — количество лидов
                 ctx.fillStyle = '#8a8a94';
                 ctx.font = '10px sans-serif';
                 ctx.textAlign = 'right';
@@ -1052,11 +1057,11 @@
                     ctx.fillText('■ ' + l, pad.left + j * 65, 12);
                 });
             } else if (chartType === 'products') {
-                // Топ товаров: собираем все категории доходов и их суммы
+                // Топ товаров по КОЛИЧЕСТВУ проданных единиц
                 const productMap = {};
                 data.records.forEach(r => {
-                    if (r.type === 'income' && r.category) {
-                        productMap[r.category] = (productMap[r.category] || 0) + r.amount;
+                    if (r.type === 'income' && r.product) {
+                        productMap[r.product] = (productMap[r.product] || 0) + 1;
                     }
                 });
                 const products = Object.entries(productMap).sort((a,b) => b[1] - a[1]).slice(0, 8);
@@ -1074,9 +1079,9 @@
                 ctx.textAlign = 'right';
                 const steps = 4;
                 for (let i = 0; i <= steps; i++) {
-                    const val = (maxVal / steps) * i;
+                    const val = Math.round((maxVal / steps) * i);
                     const y = pad.top + h - (val / maxVal) * h;
-                    ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
+                    ctx.fillText(val + ' шт', pad.left - 5, y + 3);
                     ctx.strokeStyle = 'rgba(212,175,55,0.1)';
                     ctx.beginPath();
                     ctx.moveTo(pad.left, y);
@@ -1103,7 +1108,7 @@
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#d4af37';
-                ctx.fillText('■ Топ товаров по сумме', pad.left, 12);
+                ctx.fillText('■ Топ товаров по количеству продаж', pad.left, 12);
             }
         }
 
