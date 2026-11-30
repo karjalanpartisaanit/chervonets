@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://6c77f75e.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
+WEB_APP_URL = "https://b90d1936.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
