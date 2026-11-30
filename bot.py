@@ -10,18 +10,19 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://8a511e03.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
+WEB_APP_URL = "https://6c77f75e.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
-PROMO_CODES = ["HALYAVA", "RAZRAB"]  # бессрочные промокоды
-TEMP_PROMO = "POTESTIM"  # временный промокод на 3 дня
+PROMO_CODES = ["HALYAVA", "RAZRAB"]
+TEMP_PROMO = "POTESTIM"
 TEMP_PROMO_DAYS = 3
 
 # ===== БАЗА ДАННЫХ =====
 conn = sqlite3.connect('users.db', check_same_thread=False)
 cursor = conn.cursor()
 
+# Таблица users
 cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY,
     registered_at TEXT,
@@ -29,6 +30,7 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     promo_activated INTEGER DEFAULT 0
 )''')
 
+# Таблица records — создаём с полем product
 cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,
@@ -36,11 +38,12 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     amount REAL,
     category TEXT,
     lead TEXT,
-    comment TEXT DEFAULT '',
+    product TEXT DEFAULT '',
     date TEXT,
     created_at TEXT
 )''')
 
+# Таблица categories
 cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER,
     type TEXT,
@@ -48,6 +51,7 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
     PRIMARY KEY (user_id, type, name)
 )''')
 
+# Таблица planner
 cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,
@@ -60,6 +64,33 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
 )''')
 
 conn.commit()
+
+# ===== АВТОМАТИЧЕСКАЯ МИГРАЦИЯ =====
+def migrate_db():
+    """Добавляет недостающие колонки в существующие таблицы"""
+    # Проверяем колонки в records
+    cursor.execute("PRAGMA table_info(records)")
+    records_cols = [row[1] for row in cursor.fetchall()]
+    
+    if 'product' not in records_cols:
+        print("Добавляем колонку product в records...")
+        cursor.execute("ALTER TABLE records ADD COLUMN product TEXT DEFAULT ''")
+    
+    if 'comment' in records_cols:
+        print("Колонка comment найдена (устаревшая), оставляем как есть")
+    
+    # Проверяем колонки в planner
+    cursor.execute("PRAGMA table_info(planner)")
+    planner_cols = [row[1] for row in cursor.fetchall()]
+    
+    if 'time' not in planner_cols:
+        print("Добавляем колонку time в planner...")
+        cursor.execute("ALTER TABLE planner ADD COLUMN time TEXT DEFAULT ''")
+    
+    conn.commit()
+    print("Миграция завершена")
+
+migrate_db()
 
 def get_user(user_id):
     cursor.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
@@ -96,8 +127,8 @@ def is_premium(user):
     return False
 
 def get_user_data(user_id):
-    cursor.execute("SELECT id, type, amount, category, lead, comment, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
-    records = [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "comment": r[5] or "", "date": r[6]} for r in cursor.fetchall()]
+    cursor.execute("SELECT id, type, amount, category, lead, product, date FROM records WHERE user_id = ? ORDER BY date DESC", (user_id,))
+    records = [{"id": r[0], "type": r[1], "amount": r[2], "category": r[3], "lead": r[4], "product": r[5] or "", "date": r[6]} for r in cursor.fetchall()]
     
     cursor.execute("SELECT type, name FROM categories WHERE user_id = ?", (user_id,))
     categories = {"expense": [], "income": []}
@@ -152,8 +183,8 @@ async def handle_add_record(request):
         if not user_id or not record:
             return web.json_response({"error": "user_id and record required"}, status=400)
         cursor.execute(
-            "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, comment, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], datetime.now().isoformat())
+            "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, product, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("product", ""), record["date"], datetime.now().isoformat())
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -168,8 +199,8 @@ async def handle_edit_record(request):
         if not user_id or not record:
             return web.json_response({"error": "user_id and record required"}, status=400)
         cursor.execute(
-            "UPDATE records SET type=?, amount=?, category=?, lead=?, comment=?, date=? WHERE id=? AND user_id=?",
-            (record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], record["id"], user_id)
+            "UPDATE records SET type=?, amount=?, category=?, lead=?, product=?, date=? WHERE id=? AND user_id=?",
+            (record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("product", ""), record["date"], record["id"], user_id)
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -232,8 +263,8 @@ async def handle_complete_planner(request):
         cursor.execute("UPDATE planner SET done = 1 WHERE id = ? AND user_id = ?", (task_id, user_id))
         if record:
             cursor.execute(
-                "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, comment, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("comment", ""), record["date"], datetime.now().isoformat())
+                "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, product, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("product", ""), record["date"], datetime.now().isoformat())
             )
         conn.commit()
         return web.json_response({"ok": True})
@@ -261,19 +292,16 @@ async def handle_activate_promo(request):
         if not user_id:
             return web.json_response({"error": "user_id required"}, status=400)
         
-        # Бессрочные промокоды
         if code in PROMO_CODES:
             cursor.execute("UPDATE users SET promo_activated = 1 WHERE user_id = ?", (user_id,))
             conn.commit()
             return web.json_response({"ok": True, "type": "permanent"})
         
-        # Временный промокод POTESTIM на 3 дня
         if code == TEMP_PROMO:
             user = get_user(user_id)
             if not user:
                 user = create_user(user_id)
             now = datetime.now()
-            # Если уже есть paid_until в будущем — продлеваем от него
             if user["paid_until"]:
                 start_date = max(now, datetime.fromisoformat(user["paid_until"]))
             else:
@@ -386,7 +414,6 @@ async def apply_promo(message: types.Message):
     
     code = message.text.upper()
     
-    # Бессрочные промокоды
     if code in PROMO_CODES:
         if user["promo"] == 1:
             await message.answer("Вы уже активировали бессрочный промокод.")
@@ -396,7 +423,6 @@ async def apply_promo(message: types.Message):
         await message.answer("✅ Промокод активирован! Премиум-доступ открыт навсегда.")
         return
     
-    # Временный промокод POTESTIM
     if code == TEMP_PROMO:
         now = datetime.now()
         if user["paid_until"]:
