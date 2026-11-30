@@ -3,91 +3,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Мастерская — учёт и планирование</title>
+    <title>Rukami — учёт и планирование</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
-            --bg: var(--tg-theme-bg-color, #f8f9fc);
-            --card: var(--tg-theme-secondary-bg-color, #ffffff);
-            --text: var(--tg-theme-text-color, #1a1a2e);
-            --hint: var(--tg-theme-hint-color, #8e8e93);
-            --accent: var(--tg-theme-button-color, #6c5ce7);
-            --accent-text: var(--tg-theme-button-text-color, #ffffff);
-            --green: #00b894;
-            --red: #e17055;
-            --orange: #fdcb6e;
-            --shadow: 0 2px 8px rgba(0,0,0,0.06);
+            --bg: #1a1a1e;
+            --card: #26262c;
+            --card-hover: #2e2e36;
+            --text: #f0f0f0;
+            --hint: #8a8a94;
+            --gold: #d4af37;
+            --gold-light: #e8c96a;
+            --gold-dark: #b8942a;
+            --green: #4ade80;
+            --red: #f87171;
+            --shadow: 0 4px 16px rgba(0,0,0,0.3);
+            --radius: 16px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 100px; }
+        
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { font-size: 24px; font-weight: 800; color: var(--gold); letter-spacing: 1px; }
+        .header p { font-size: 12px; color: var(--hint); margin-top: 4px; }
+        
         .nav { display: flex; gap: 8px; margin-bottom: 20px; }
-        .nav-item { flex: 1; padding: 12px 8px; text-align: center; border-radius: 16px; background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.6; transition: all 0.2s; box-shadow: var(--shadow); }
-        .nav-item.active { opacity: 1; background: var(--accent); color: var(--accent-text); box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3); }
+        .nav-item { flex: 1; padding: 12px 6px; text-align: center; border-radius: 12px; background: var(--card); font-size: 12px; font-weight: 600; cursor: pointer; color: var(--hint); transition: all 0.2s; border: 1px solid transparent; }
+        .nav-item.active { color: var(--gold); background: var(--card-hover); border-color: var(--gold-dark); }
         .nav-item .icon { display: block; font-size: 20px; margin-bottom: 4px; }
-        .card { background: var(--card); border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
-        .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-        label { display: block; font-size: 12px; color: var(--hint); margin-bottom: 6px; font-weight: 500; }
-        input, select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid transparent; background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px; transition: border 0.2s; }
-        input:focus, select:focus { outline: none; border-color: var(--accent); }
-        button { width: 100%; padding: 14px; border-radius: 14px; border: none; background: var(--accent); color: var(--accent-text); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
-        button:active { transform: scale(0.98); }
-        .btn-secondary { background: var(--bg); color: var(--text); margin-top: 8px; }
-        .btn-premium { background: var(--orange); color: #1a1a2e; }
-        .btn-small { width: auto; padding: 8px 14px; font-size: 13px; }
+        
+        .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid #33333a; }
+        .card-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+        
+        label { display: block; font-size: 11px; color: var(--hint); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        input, select, textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #3a3a44; background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px; transition: border 0.2s; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+        textarea { resize: vertical; min-height: 60px; }
+        button { width: 100%; padding: 14px; border-radius: 10px; border: none; background: var(--gold); color: #1a1a1e; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+        button:active { transform: scale(0.98); background: var(--gold-dark); }
+        .btn-secondary { background: var(--card-hover); color: var(--text); border: 1px solid #3a3a44; margin-top: 8px; }
+        .btn-secondary:active { background: #3a3a44; }
+        .btn-premium { background: linear-gradient(135deg, var(--gold), var(--gold-light)); color: #1a1a1e; }
+        
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; opacity: 0.6; font-weight: 600; box-shadow: var(--shadow); }
-        .filter-btn.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
+        .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 10px; background: var(--card); text-align: center; cursor: pointer; color: var(--hint); font-weight: 600; border: 1px solid #33333a; transition: all 0.15s; }
+        .filter-btn.active { color: var(--gold); border-color: var(--gold-dark); background: var(--card-hover); }
+        
         .summary { display: flex; gap: 8px; margin-bottom: 16px; }
-        .sum-box { flex: 1; padding: 14px 10px; border-radius: 16px; background: var(--card); text-align: center; box-shadow: var(--shadow); }
-        .sum-box .label { font-size: 11px; color: var(--hint); font-weight: 500; }
-        .sum-box .value { font-size: 17px; font-weight: 800; margin-top: 4px; }
+        .sum-box { flex: 1; padding: 14px 10px; border-radius: 12px; background: var(--card); text-align: center; border: 1px solid #33333a; }
+        .sum-box .label { font-size: 10px; color: var(--hint); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sum-box .value { font-size: 16px; font-weight: 800; margin-top: 4px; }
         .income { color: var(--green); }
         .expense { color: var(--red); }
-        .item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 16px; background: var(--card); margin-bottom: 8px; box-shadow: var(--shadow); }
+        
+        .item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 12px; background: var(--card); margin-bottom: 8px; border: 1px solid #33333a; }
         .item-info { flex: 1; }
         .item-cat { font-size: 14px; font-weight: 700; }
         .item-date { font-size: 11px; color: var(--hint); margin-top: 2px; }
-        .item-lead { font-size: 11px; color: var(--orange); margin-top: 2px; font-weight: 600; }
+        .item-lead { font-size: 11px; color: var(--gold-light); margin-top: 2px; font-weight: 600; }
+        .item-comment { font-size: 11px; color: var(--hint); margin-top: 2px; font-style: italic; }
         .item-amount { font-size: 15px; font-weight: 800; }
         .item-amount.income { color: var(--green); }
         .item-amount.expense { color: var(--red); }
         .item-actions { display: flex; gap: 4px; margin-left: 8px; }
-        .edit-btn { background: transparent; border: none; font-size: 16px; color: var(--accent); cursor: pointer; padding: 4px 6px; width: auto; }
+        .edit-btn { background: transparent; border: none; font-size: 16px; color: var(--gold); cursor: pointer; padding: 4px 6px; width: auto; }
         .del-btn { background: transparent; border: none; font-size: 18px; color: var(--red); cursor: pointer; padding: 4px 8px; width: auto; }
         .empty { text-align: center; color: var(--hint); font-size: 14px; margin-top: 20px; }
-        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
         .modal.open { display: flex; }
-        .modal-content { background: var(--card); border-radius: 24px; padding: 20px; width: 100%; max-height: 80vh; overflow-y: auto; }
-        .modal h3 { font-size: 18px; margin-bottom: 16px; }
+        .modal-content { background: var(--card); border-radius: var(--radius); padding: 20px; width: 100%; max-height: 85vh; overflow-y: auto; border: 1px solid var(--gold-dark); }
+        .modal h3 { font-size: 18px; margin-bottom: 16px; color: var(--gold); }
         .cat-list { margin-bottom: 12px; }
-        .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--bg); }
+        .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #33333a; }
         .cat-row button { width: auto; padding: 4px 10px; font-size: 12px; background: transparent; color: var(--red); }
-        .chart-container { padding: 10px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
+        
+        .chart-container { padding: 10px; background: var(--card); border-radius: 12px; border: 1px solid #33333a; }
         canvas { width: 100%; height: 240px; }
-        .chart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
-        .chart-toggle div { flex: 1; text-align: center; padding: 8px; border-radius: 12px; background: var(--bg); font-size: 13px; cursor: pointer; opacity: 0.6; font-weight: 600; }
-        .chart-toggle div.active { opacity: 1; background: var(--accent); color: var(--accent-text); }
-        .planner-card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; box-shadow: var(--shadow); border-left: 4px solid var(--orange); }
+        .chart-toggle { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+        .chart-toggle div { flex: 1; min-width: 80px; text-align: center; padding: 8px; border-radius: 10px; background: var(--bg); font-size: 12px; cursor: pointer; color: var(--hint); font-weight: 600; border: 1px solid #33333a; }
+        .chart-toggle div.active { color: var(--gold); border-color: var(--gold-dark); background: var(--card-hover); }
+        
+        .planner-card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid #33333a; border-left: 3px solid var(--gold); }
         .planner-card.done { border-left-color: var(--green); opacity: 0.7; }
         .planner-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
         .planner-title { font-size: 15px; font-weight: 700; }
         .planner-amount { font-size: 15px; font-weight: 800; color: var(--green); }
         .planner-meta { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
         .planner-actions { display: flex; gap: 8px; }
-        .planner-actions button { flex: 1; padding: 10px; font-size: 13px; border-radius: 12px; }
-        .btn-done { background: var(--green); color: #fff; }
-        .btn-cancel { background: var(--bg); color: var(--text); }
-        .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 20px; text-align: center; border-top: 2px solid var(--accent); z-index: 50; box-shadow: 0 -4px 12px rgba(0,0,0,0.1); }
+        .planner-actions button { flex: 1; padding: 10px; font-size: 13px; border-radius: 10px; }
+        .btn-done { background: var(--green); color: #1a1a1e; }
+        .btn-cancel { background: var(--card-hover); color: var(--text); }
+        
+        .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 20px; text-align: center; border-top: 2px solid var(--gold); z-index: 50; box-shadow: 0 -4px 16px rgba(0,0,0,0.4); }
         .lock-banner.show { display: block; }
         .lock-banner p { margin-bottom: 10px; font-size: 14px; }
-        .lock-banner input { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--bg); margin-bottom: 10px; text-align: center; }
+        .lock-banner input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #3a3a44; margin-bottom: 10px; text-align: center; }
         .premium-lock { text-align: center; padding: 40px 20px; }
-        .premium-lock h3 { color: var(--orange); margin-bottom: 8px; font-size: 18px; }
+        .premium-lock h3 { color: var(--gold); margin-bottom: 8px; font-size: 18px; }
         .premium-lock p { font-size: 14px; color: var(--hint); margin-bottom: 16px; }
         .sync-status { font-size: 11px; text-align: center; color: var(--hint); margin-bottom: 8px; min-height: 16px; }
     </style>
 </head>
 <body>
+    <div class="header">
+        <h1>RUKAMI</h1>
+        <p>учёт и планирование для мастеров</p>
+    </div>
     <div class="sync-status" id="syncStatus">Загрузка данных...</div>
 
     <div class="nav">
@@ -126,6 +148,8 @@
                 </select>
                 <input type="text" id="leadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
             </div>
+            <label>Комментарий (необязательно)</label>
+            <textarea id="comment" placeholder="Например: Шкатулка из дуба, заказ №12"></textarea>
             <label>Дата (ДД.ММ.ГГ) — необязательно</label>
             <input type="text" id="dateInput" placeholder="ДД.ММ.ГГ">
             <button id="addBtn">Добавить запись</button>
@@ -180,7 +204,7 @@
     <div id="pageChart" style="display:none;">
         <div id="premiumLockChart" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
-            <p>Графики и анализ лидов доступны только в премиум-версии.</p>
+            <p>Графики и анализ доступны только в премиум-версии.</p>
             <button class="btn-premium" onclick="openPremium()">💫 Оформить премиум</button>
         </div>
         <div id="chartContent">
@@ -193,6 +217,7 @@
                 <div class="chart-toggle" style="margin-top:8px;">
                     <div class="active" id="chartTypeFinance" onclick="setChartType('finance')">Доходы/Расходы</div>
                     <div id="chartTypeLeads" onclick="setChartType('leads')">Лиды</div>
+                    <div id="chartTypeProducts" onclick="setChartType('products')">Товары</div>
                 </div>
                 <div class="chart-container">
                     <canvas id="chartCanvas"></canvas>
@@ -204,7 +229,7 @@
     <div id="pagePlanner" style="display:none;">
         <div id="premiumLockPlanner" class="premium-lock" style="display:none;">
             <h3>🔒 Премиум-функция</h3>
-            <p>Планировщик клиентов доступен только в премиум-версии.</p>
+            <p>Планировщик заказов доступен только в премиум-версии.</p>
             <button class="btn-premium" onclick="openPremium()">💫 Оформить премиум</button>
         </div>
         <div id="plannerContent">
@@ -216,6 +241,8 @@
                 <input type="number" id="plannerAmount" placeholder="0" inputmode="decimal">
                 <label>Дата сдачи (ДД.ММ.ГГ)</label>
                 <input type="text" id="plannerDate" placeholder="ДД.ММ.ГГ">
+                <label>Время сдачи (ЧЧ:ММ)</label>
+                <input type="text" id="plannerTime" placeholder="14:30">
                 <button onclick="addPlannerTask()">Добавить заказ</button>
             </div>
             <div class="card-title" style="margin-top:16px;">Активные заказы</div>
@@ -276,6 +303,8 @@
                 </select>
                 <input type="text" id="editLeadCustom" placeholder="Свой вариант лида" style="display:none; margin-top:6px;">
             </div>
+            <label>Комментарий</label>
+            <textarea id="editComment" placeholder="Комментарий"></textarea>
             <label>Дата (ДД.ММ.ГГ)</label>
             <input type="text" id="editDate" placeholder="ДД.ММ.ГГ">
             <button onclick="saveEdit()">Сохранить</button>
@@ -396,7 +425,7 @@
             } catch (e) { console.error('Ошибка отправки:', e); }
         }
 
-        const PROMO_CODES = ["HALYAVA", "RAZRAB"];
+        const PROMO_CODES = ["HALYAVA", "RAZRAB", "POTESTIM"];
 
         function applyPromo() {
             const input = document.getElementById('promoInput');
@@ -572,6 +601,7 @@
             const amountInput = document.getElementById('amount');
             const dateInput = document.getElementById('dateInput');
             const category = document.getElementById('category').value;
+            const comment = document.getElementById('comment').value.trim();
             const amount = parseFloat(amountInput.value);
             if (!amount || amount <= 0) { tg.showAlert('Введите корректную сумму'); return; }
 
@@ -604,6 +634,7 @@
                 amount: amount,
                 category: category,
                 lead: lead,
+                comment: comment,
                 date: date.toISOString()
             };
             data.records.push(newRecord);
@@ -612,17 +643,18 @@
 
             amountInput.value = '';
             dateInput.value = '';
+            document.getElementById('comment').value = '';
             if (document.getElementById('leadCustom')) document.getElementById('leadCustom').value = '';
             render();
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         });
 
-        // === РЕДАКТИРОВАНИЕ ЗАПИСИ ===
         function openEditModal(id) {
             const record = data.records.find(r => r.id === id);
             if (!record) return;
             document.getElementById('editId').value = id;
             document.getElementById('editAmount').value = record.amount;
+            document.getElementById('editComment').value = record.comment || '';
             document.getElementById('editDate').value = new Date(record.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.');
             
             const editCat = document.getElementById('editCategory');
@@ -655,6 +687,7 @@
             
             record.amount = amount;
             record.category = document.getElementById('editCategory').value;
+            record.comment = document.getElementById('editComment').value.trim();
             
             let lead = '';
             if (record.type === 'income') {
@@ -726,11 +759,13 @@
                     const d = new Date(r.date);
                     const dateStr = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
                     const leadStr = r.lead ? `<div class="item-lead">Лид: ${r.lead}</div>` : '';
+                    const commentStr = r.comment ? `<div class="item-comment">💬 ${r.comment}</div>` : '';
                     div.innerHTML = `
                         <div class="item-info">
                             <div class="item-cat">${r.category}</div>
                             <div class="item-date">${dateStr}</div>
                             ${leadStr}
+                            ${commentStr}
                         </div>
                         <div class="item-amount ${r.type}">${r.type === 'income' ? '+' : '-'}${r.amount.toLocaleString('ru-RU')} ₽</div>
                         <div class="item-actions">
@@ -754,6 +789,7 @@
             const title = document.getElementById('plannerTitle').value.trim();
             const amount = parseFloat(document.getElementById('plannerAmount').value);
             const dateStr = document.getElementById('plannerDate').value.trim();
+            const timeStr = document.getElementById('plannerTime').value.trim();
             
             if (!title || !amount) { tg.showAlert('Заполните название и сумму'); return; }
             
@@ -774,6 +810,7 @@
                 title,
                 amount,
                 date,
+                time: timeStr,
                 done: false,
                 createdAt: new Date().toISOString()
             };
@@ -784,6 +821,7 @@
             document.getElementById('plannerTitle').value = '';
             document.getElementById('plannerAmount').value = '';
             document.getElementById('plannerDate').value = '';
+            document.getElementById('plannerTime').value = '';
             renderPlanner();
         }
 
@@ -802,12 +840,13 @@
                 const div = document.createElement('div');
                 div.className = 'planner-card';
                 const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
+                const timeStr = t.time ? ` в ${t.time}` : '';
                 div.innerHTML = `
                     <div class="planner-header">
                         <div class="planner-title">${t.title}</div>
                         <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
                     </div>
-                    <div class="planner-meta">Срок: ${dateStr}</div>
+                    <div class="planner-meta">Срок: ${dateStr}${timeStr}</div>
                     <div class="planner-actions">
                         <button class="btn-done" onclick="completeTask(${t.id})">✓ Выполнено</button>
                         <button class="btn-cancel" onclick="deleteTask(${t.id})">✕ Отменить</button>
@@ -819,11 +858,13 @@
             done.forEach(t => {
                 const div = document.createElement('div');
                 div.className = 'planner-card done';
+                const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
                 div.innerHTML = `
                     <div class="planner-header">
                         <div class="planner-title">${t.title}</div>
                         <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
                     </div>
+                    <div class="planner-meta">Срок: ${dateStr}</div>
                 `;
                 doneList.appendChild(div);
             });
@@ -840,6 +881,7 @@
                 amount: task.amount,
                 category: 'Заказ',
                 lead: '',
+                comment: task.title,
                 date: new Date().toISOString()
             };
             data.records.push(newRecord);
@@ -867,6 +909,7 @@
             chartType = type;
             document.getElementById('chartTypeFinance').classList.toggle('active', type === 'finance');
             document.getElementById('chartTypeLeads').classList.toggle('active', type === 'leads');
+            document.getElementById('chartTypeProducts').classList.toggle('active', type === 'products');
             drawChart();
         }
 
@@ -880,10 +923,11 @@
                 } else {
                     key = String(d.getFullYear());
                 }
-                if (!map[key]) map[key] = { income: 0, expense: 0, leads: {} };
+                if (!map[key]) map[key] = { income: 0, expense: 0, leads: {}, products: {} };
                 if (r.type === 'income') {
                     map[key].income += r.amount;
-                    if (r.lead) map[key].leads[r.lead] = (map[key].leads[r.lead] || 0) + r.amount;
+                    if (r.lead) map[key].leads[r.lead] = (map[key].leads[r.lead] || 0) + 1;
+                    if (r.category) map[key].products[r.category] = (map[key].products[r.category] || 0) + r.amount;
                 } else {
                     map[key].expense += r.amount;
                 }
@@ -904,14 +948,14 @@
 
             const { keys, map } = getAggregated();
             if (keys.length === 0) {
-                ctx.fillStyle = '#8e8e93';
+                ctx.fillStyle = '#8a8a94';
                 ctx.font = '14px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText('Нет данных для графика', rect.width / 2, rect.height / 2);
                 return;
             }
 
-            const pad = { top: 30, right: 10, bottom: 40, left: 50 };
+            const pad = { top: 30, right: 10, bottom: 40, left: 45 };
             const w = rect.width - pad.left - pad.right;
             const h = rect.height - pad.top - pad.bottom;
 
@@ -920,8 +964,7 @@
                 const groupW = w / keys.length;
                 const barW = Math.min(groupW * 0.35, 24);
 
-                // Вертикальная ось с подписями сумм
-                ctx.fillStyle = '#8e8e93';
+                ctx.fillStyle = '#8a8a94';
                 ctx.font = '10px sans-serif';
                 ctx.textAlign = 'right';
                 const steps = 4;
@@ -929,7 +972,7 @@
                     const val = (maxVal / steps) * i;
                     const y = pad.top + h - (val / maxVal) * h;
                     ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
-                    ctx.strokeStyle = 'rgba(142,142,147,0.2)';
+                    ctx.strokeStyle = 'rgba(212,175,55,0.1)';
                     ctx.beginPath();
                     ctx.moveTo(pad.left, y);
                     ctx.lineTo(pad.left + w, y);
@@ -941,12 +984,12 @@
                     const incH = (map[k].income / maxVal) * h;
                     const expH = (map[k].expense / maxVal) * h;
 
-                    ctx.fillStyle = '#00b894';
+                    ctx.fillStyle = '#4ade80';
                     ctx.fillRect(x - barW - 2, pad.top + h - incH, barW, incH);
-                    ctx.fillStyle = '#e17055';
+                    ctx.fillStyle = '#f87171';
                     ctx.fillRect(x + 2, pad.top + h - expH, barW, expH);
 
-                    ctx.fillStyle = getComputedStyle(document.body).color;
+                    ctx.fillStyle = '#f0f0f0';
                     ctx.font = '10px sans-serif';
                     ctx.textAlign = 'center';
                     const label = chartMode === 'month' ? k.split('-')[1] + '.' + k.split('-')[0].slice(2) : k;
@@ -955,16 +998,16 @@
 
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillStyle = '#00b894';
+                ctx.fillStyle = '#4ade80';
                 ctx.fillText('■ Доходы', pad.left, 12);
-                ctx.fillStyle = '#e17055';
+                ctx.fillStyle = '#f87171';
                 ctx.fillText('■ Расходы', pad.left + 80, 12);
-            } else {
+            } else if (chartType === 'leads') {
                 const allLeads = new Set();
                 keys.forEach(k => Object.keys(map[k].leads).forEach(l => allLeads.add(l)));
                 const leadsArr = Array.from(allLeads);
                 if (leadsArr.length === 0) {
-                    ctx.fillStyle = '#8e8e93';
+                    ctx.fillStyle = '#8a8a94';
                     ctx.font = '14px sans-serif';
                     ctx.textAlign = 'center';
                     ctx.fillText('Нет данных по лидам', rect.width / 2, rect.height / 2);
@@ -973,16 +1016,16 @@
                 let maxVal = 1;
                 keys.forEach(k => leadsArr.forEach(l => { if (map[k].leads[l] > maxVal) maxVal = map[k].leads[l]; }));
                 
-                // Вертикальная ось с подписями количества лидов (в суммах)
-                ctx.fillStyle = '#8e8e93';
+                // Вертикальная ось — количество лидов
+                ctx.fillStyle = '#8a8a94';
                 ctx.font = '10px sans-serif';
                 ctx.textAlign = 'right';
                 const steps = 4;
                 for (let i = 0; i <= steps; i++) {
-                    const val = (maxVal / steps) * i;
+                    const val = Math.round((maxVal / steps) * i);
                     const y = pad.top + h - (val / maxVal) * h;
-                    ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
-                    ctx.strokeStyle = 'rgba(142,142,147,0.2)';
+                    ctx.fillText(val + ' шт', pad.left - 5, y + 3);
+                    ctx.strokeStyle = 'rgba(212,175,55,0.1)';
                     ctx.beginPath();
                     ctx.moveTo(pad.left, y);
                     ctx.lineTo(pad.left + w, y);
@@ -991,7 +1034,7 @@
                 
                 const groupW = w / keys.length;
                 const barW = Math.min(groupW * 0.8 / leadsArr.length, 20);
-                const colors = ['#6c5ce7', '#00b894', '#e17055', '#fdcb6e', '#0984e3', '#e84393', '#00cec9', '#636e72'];
+                const colors = ['#d4af37', '#4ade80', '#f87171', '#60a5fa', '#a78bfa', '#f472b6', '#34d399', '#fbbf24'];
                 keys.forEach((k, i) => {
                     const x = pad.left + i * groupW + groupW / 2;
                     leadsArr.forEach((l, j) => {
@@ -1008,6 +1051,59 @@
                     ctx.fillStyle = colors[j % colors.length];
                     ctx.fillText('■ ' + l, pad.left + j * 65, 12);
                 });
+            } else if (chartType === 'products') {
+                // Топ товаров: собираем все категории доходов и их суммы
+                const productMap = {};
+                data.records.forEach(r => {
+                    if (r.type === 'income' && r.category) {
+                        productMap[r.category] = (productMap[r.category] || 0) + r.amount;
+                    }
+                });
+                const products = Object.entries(productMap).sort((a,b) => b[1] - a[1]).slice(0, 8);
+                if (products.length === 0) {
+                    ctx.fillStyle = '#8a8a94';
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Нет данных по товарам', rect.width / 2, rect.height / 2);
+                    return;
+                }
+                const maxVal = products[0][1];
+                
+                ctx.fillStyle = '#8a8a94';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'right';
+                const steps = 4;
+                for (let i = 0; i <= steps; i++) {
+                    const val = (maxVal / steps) * i;
+                    const y = pad.top + h - (val / maxVal) * h;
+                    ctx.fillText(val.toLocaleString('ru-RU') + ' ₽', pad.left - 5, y + 3);
+                    ctx.strokeStyle = 'rgba(212,175,55,0.1)';
+                    ctx.beginPath();
+                    ctx.moveTo(pad.left, y);
+                    ctx.lineTo(pad.left + w, y);
+                    ctx.stroke();
+                }
+                
+                const groupW = w / products.length;
+                const barW = Math.min(groupW * 0.5, 30);
+                const colors = ['#d4af37', '#e8c96a', '#b8942a', '#fbbf24', '#f59e0b', '#d97706'];
+                products.forEach(([name, val], i) => {
+                    const x = pad.left + i * groupW + groupW / 2;
+                    const barH = (val / maxVal) * h;
+                    ctx.fillStyle = colors[i % colors.length];
+                    ctx.fillRect(x - barW/2, pad.top + h - barH, barW, barH);
+                    
+                    ctx.fillStyle = '#f0f0f0';
+                    ctx.font = '9px sans-serif';
+                    ctx.textAlign = 'center';
+                    const shortName = name.length > 8 ? name.slice(0, 8) + '…' : name;
+                    ctx.fillText(shortName, x, pad.top + h + 15);
+                });
+                
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#d4af37';
+                ctx.fillText('■ Топ товаров по сумме', pad.left, 12);
             }
         }
 
