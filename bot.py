@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ===== НАСТРОЙКИ =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "9140839593:AAGKE-NiRaC31yC5jKGoWsQP5zC4pyY1qnA")
-WEB_APP_URL = "https://6f83b702.chervonets.pages.dev"  # ← ЗАМЕНИТЕ НА ВАШ АДРЕС CLOUDFLARE PAGES
+WEB_APP_URL = "https://ea6572ba.chervonets.pages.dev"
 API_PORT = int(os.environ.get("PORT", 8080))
 TRIAL_DAYS = 10
 PRICE_STARS = 100
@@ -23,7 +23,6 @@ DB_PATH = "/data/users.db"
 conn = sqlite3.connect(DB_PATH, check_same_thread=False)
 cursor = conn.cursor()
 
-# Таблица users
 cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY,
     registered_at TEXT,
@@ -31,7 +30,6 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS users (
     promo_activated INTEGER DEFAULT 0
 )''')
 
-# Таблица records — создаём с полем product
 cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,
@@ -44,7 +42,6 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS records (
     created_at TEXT
 )''')
 
-# Таблица categories
 cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER,
     type TEXT,
@@ -52,7 +49,6 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS categories (
     PRIMARY KEY (user_id, type, name)
 )''')
 
-# Таблица planner
 cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,
@@ -60,33 +56,27 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS planner (
     amount REAL,
     date TEXT,
     time TEXT DEFAULT '',
+    subtasks TEXT DEFAULT '[]',
     done INTEGER DEFAULT 0,
     created_at TEXT
 )''')
 
 conn.commit()
 
-# ===== АВТОМАТИЧЕСКАЯ МИГРАЦИЯ =====
 def migrate_db():
-    """Добавляет недостающие колонки в существующие таблицы"""
-    # Проверяем колонки в records
     cursor.execute("PRAGMA table_info(records)")
     records_cols = [row[1] for row in cursor.fetchall()]
-    
     if 'product' not in records_cols:
-        print("Добавляем колонку product в records...")
         cursor.execute("ALTER TABLE records ADD COLUMN product TEXT DEFAULT ''")
-    
     if 'comment' in records_cols:
-        print("Колонка comment найдена (устаревшая), оставляем как есть")
+        pass
     
-    # Проверяем колонки в planner
     cursor.execute("PRAGMA table_info(planner)")
     planner_cols = [row[1] for row in cursor.fetchall()]
-    
     if 'time' not in planner_cols:
-        print("Добавляем колонку time в planner...")
         cursor.execute("ALTER TABLE planner ADD COLUMN time TEXT DEFAULT ''")
+    if 'subtasks' not in planner_cols:
+        cursor.execute("ALTER TABLE planner ADD COLUMN subtasks TEXT DEFAULT '[]'")
     
     conn.commit()
     print("Миграция завершена")
@@ -141,8 +131,14 @@ def get_user_data(user_id):
     if not categories["income"]:
         categories["income"] = ['Заказ', 'Аванс', 'Продажа изделия', 'Прочее']
     
-    cursor.execute("SELECT id, title, amount, date, time, done FROM planner WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
-    planner = [{"id": r[0], "title": r[1], "amount": r[2], "date": r[3], "time": r[4] or "", "done": bool(r[5])} for r in cursor.fetchall()]
+    cursor.execute("SELECT id, title, amount, date, time, subtasks, done FROM planner WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
+    planner = []
+    for r in cursor.fetchall():
+        try:
+            subtasks = json.loads(r[5]) if r[5] else []
+        except:
+            subtasks = []
+        planner.append({"id": r[0], "title": r[1], "amount": r[2], "date": r[3], "time": r[4] or "", "subtasks": subtasks, "done": bool(r[6])})
     
     return {"records": records, "categories": categories, "planner": planner}
 
@@ -244,9 +240,27 @@ async def handle_add_planner(request):
         task = payload.get("task")
         if not user_id or not task:
             return web.json_response({"error": "user_id and task required"}, status=400)
+        subtasks_json = json.dumps(task.get("subtasks", []), ensure_ascii=False)
         cursor.execute(
-            "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, time, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (task["id"], user_id, task["title"], task["amount"], task.get("date"), task.get("time", ""), 0, datetime.now().isoformat())
+            "INSERT OR REPLACE INTO planner (id, user_id, title, amount, date, time, subtasks, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (task["id"], user_id, task["title"], task["amount"], task.get("date"), task.get("time", ""), subtasks_json, 0, datetime.now().isoformat())
+        )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_update_planner(request):
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        task = payload.get("task")
+        if not user_id or not task:
+            return web.json_response({"error": "user_id and task required"}, status=400)
+        subtasks_json = json.dumps(task.get("subtasks", []), ensure_ascii=False)
+        cursor.execute(
+            "UPDATE planner SET title=?, amount=?, date=?, time=?, subtasks=? WHERE id=? AND user_id=?",
+            (task["title"], task["amount"], task.get("date"), task.get("time", ""), subtasks_json, task["id"], user_id)
         )
         conn.commit()
         return web.json_response({"ok": True})
@@ -267,6 +281,19 @@ async def handle_complete_planner(request):
                 "INSERT OR REPLACE INTO records (id, user_id, type, amount, category, lead, product, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (record["id"], user_id, record["type"], record["amount"], record["category"], record.get("lead", ""), record.get("product", ""), record["date"], datetime.now().isoformat())
             )
+        conn.commit()
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def handle_uncomplete_planner(request):
+    try:
+        payload = await request.json()
+        user_id = payload.get("user_id")
+        task_id = payload.get("taskId")
+        if not user_id or not task_id:
+            return web.json_response({"error": "user_id and taskId required"}, status=400)
+        cursor.execute("UPDATE planner SET done = 0 WHERE id = ? AND user_id = ?", (task_id, user_id))
         conn.commit()
         return web.json_response({"ok": True})
     except Exception as e:
@@ -364,7 +391,7 @@ async def premium_button(message: types.Message):
     await message.answer(
         f"💎 Премиум-доступ открывает:\n"
         f"• 📊 Графики и анализ лидов\n"
-        f"• 📋 Планировщик заказов с точным временем\n"
+        f"• 📋 Планировщик заказов с подзадачами\n"
         f"• 🏆 Топ товаров по продажам\n"
         f"• 🚀 Приоритетную поддержку\n\n"
         f"Стоимость: {PRICE_STARS} Stars (~150 ₽) в месяц.",
@@ -376,7 +403,7 @@ async def send_invoice(callback: types.CallbackQuery):
     await bot.send_invoice(
         chat_id=callback.from_user.id,
         title="Премиум-доступ к учёту",
-        description="Подписка на 30 дней. Графики, анализ лидов, топ товаров, планировщик.",
+        description="Подписка на 30 дней. Графики, анализ лидов, топ товаров, планировщик с подзадачами.",
         payload="sub_30",
         currency="XTR",
         prices=[LabeledPrice(label="Подписка", amount=PRICE_STARS)]
@@ -445,7 +472,9 @@ async def start_http_server():
     app.router.add_post('/delete_record', handle_delete_record)
     app.router.add_post('/save_categories', handle_save_categories)
     app.router.add_post('/add_planner', handle_add_planner)
+    app.router.add_post('/update_planner', handle_update_planner)
     app.router.add_post('/complete_planner', handle_complete_planner)
+    app.router.add_post('/uncomplete_planner', handle_uncomplete_planner)
     app.router.add_post('/delete_planner', handle_delete_planner)
     app.router.add_post('/activate_promo', handle_activate_promo)
     
