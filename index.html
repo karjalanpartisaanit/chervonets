@@ -44,6 +44,7 @@
         .btn-secondary { background: var(--card-hover); color: var(--text); border: 1px solid #3a3a44; margin-top: 8px; }
         .btn-secondary:active { background: #3a3a44; }
         .btn-premium { background: linear-gradient(135deg, var(--gold), var(--gold-light)); color: #1a1a1e; }
+        .btn-small { width: auto; padding: 6px 12px; font-size: 12px; }
         
         .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
         .filter-btn { flex: 1; min-width: 60px; padding: 8px; font-size: 12px; border-radius: 10px; background: var(--card); text-align: center; cursor: pointer; color: var(--hint); font-weight: 600; border: 1px solid #33333a; transition: all 0.15s; }
@@ -85,15 +86,29 @@
         .chart-toggle div.active { color: var(--gold); border-color: var(--gold-dark); background: var(--card-hover); }
         
         .planner-card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid #33333a; border-left: 3px solid var(--gold); }
-        .planner-card.done { border-left-color: var(--green); opacity: 0.7; }
+        .planner-card.done { border-left-color: var(--green); opacity: 0.8; }
         .planner-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
         .planner-title { font-size: 15px; font-weight: 700; }
         .planner-amount { font-size: 15px; font-weight: 800; color: var(--green); }
         .planner-meta { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
-        .planner-actions { display: flex; gap: 8px; }
-        .planner-actions button { flex: 1; padding: 10px; font-size: 13px; border-radius: 10px; }
+        .planner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .planner-actions button { flex: 1; min-width: 100px; padding: 10px; font-size: 13px; border-radius: 10px; }
         .btn-done { background: var(--green); color: #1a1a1e; }
         .btn-cancel { background: var(--card-hover); color: var(--text); }
+        .btn-return { background: var(--gold); color: #1a1a1e; }
+        .btn-edit-planner { background: var(--card-hover); color: var(--text); }
+        
+        .subtasks { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #3a3a44; }
+        .subtask-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+        .subtask-check { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--gold); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; background: transparent; color: transparent; font-size: 12px; font-weight: 700; }
+        .subtask-check.checked { background: var(--gold); color: #1a1a1e; }
+        .subtask-text { flex: 1; font-size: 13px; }
+        .subtask-text.done { color: var(--hint); text-decoration: line-through; }
+        .subtask-del { background: transparent; border: none; color: var(--red); font-size: 14px; cursor: pointer; padding: 2px 6px; width: auto; }
+        .subtask-add { display: flex; gap: 6px; margin-top: 6px; }
+        .subtask-add input { margin-bottom: 0; flex: 1; padding: 8px 10px; font-size: 13px; }
+        .subtask-add button { width: auto; padding: 8px 14px; font-size: 13px; }
+        .subtask-progress { font-size: 11px; color: var(--hint); margin-top: 6px; }
         
         .lock-banner { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 20px; text-align: center; border-top: 2px solid var(--gold); z-index: 50; box-shadow: 0 -4px 16px rgba(0,0,0,0.4); }
         .lock-banner.show { display: block; }
@@ -253,6 +268,7 @@
             
             <div class="card-title" style="margin-top:16px;">Выполненные</div>
             <div id="plannerDoneList"></div>
+            <div class="empty" id="plannerDoneEmpty">Пока нет выполненных заказов.</div>
         </div>
     </div>
 
@@ -387,7 +403,10 @@
                 
                 data.records = serverData.records || [];
                 data.categories = serverData.categories || data.categories;
-                data.planner = serverData.planner || [];
+                data.planner = (serverData.planner || []).map(p => ({
+                    ...p,
+                    subtasks: p.subtasks ? (typeof p.subtasks === 'string' ? JSON.parse(p.subtasks) : p.subtasks) : []
+                }));
                 isPremium = serverData.isPremium || false;
                 
                 saveLocal();
@@ -409,7 +428,13 @@
 
         function loadFromLocal() {
             const local = JSON.parse(localStorage.getItem('masterData') || 'null');
-            if (local) data = local;
+            if (local) {
+                data = local;
+                data.planner = (data.planner || []).map(p => ({
+                    ...p,
+                    subtasks: p.subtasks ? (typeof p.subtasks === 'string' ? JSON.parse(p.subtasks) : p.subtasks) : []
+                }));
+            }
             renderCategories();
             render();
             renderPlanner();
@@ -791,6 +816,7 @@
             sendToServer('delete_record', { recordId: id });
         }
 
+        // ===== ПЛАНИРОВЩИК =====
         function addPlannerTask() {
             const title = document.getElementById('plannerTitle').value.trim();
             const amount = parseFloat(document.getElementById('plannerAmount').value);
@@ -818,6 +844,7 @@
                 date,
                 time: timeStr,
                 done: false,
+                subtasks: [],
                 createdAt: new Date().toISOString()
             };
             data.planner.push(task);
@@ -841,44 +868,115 @@
             doneList.innerHTML = '';
             
             document.getElementById('plannerEmpty').style.display = active.length === 0 ? 'block' : 'none';
+            document.getElementById('plannerDoneEmpty').style.display = done.length === 0 ? 'block' : 'none';
             
-            active.forEach(t => {
-                const div = document.createElement('div');
-                div.className = 'planner-card';
-                const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
-                const timeStr = t.time ? ` в ${t.time}` : '';
-                div.innerHTML = `
-                    <div class="planner-header">
-                        <div class="planner-title">${t.title}</div>
-                        <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
-                    </div>
-                    <div class="planner-meta">Срок: ${dateStr}${timeStr}</div>
+            active.forEach(t => renderPlannerCard(t, activeList, false));
+            done.forEach(t => renderPlannerCard(t, doneList, true));
+        }
+
+        function renderPlannerCard(t, container, isDone) {
+            const div = document.createElement('div');
+            div.className = 'planner-card' + (isDone ? ' done' : '');
+            const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
+            const timeStr = t.time ? ` в ${t.time}` : '';
+            
+            const subtasks = t.subtasks || [];
+            const doneSubtasks = subtasks.filter(s => s.done).length;
+            const totalSubtasks = subtasks.length;
+            const allSubtasksDone = totalSubtasks > 0 && doneSubtasks === totalSubtasks;
+            
+            let subtasksHtml = '';
+            if (subtasks.length > 0) {
+                subtasksHtml = '<div class="subtasks">';
+                subtasks.forEach((s, idx) => {
+                    subtasksHtml += `
+                        <div class="subtask-row">
+                            <div class="subtask-check ${s.done ? 'checked' : ''}" onclick="toggleSubtask(${t.id}, ${idx})">${s.done ? '✓' : ''}</div>
+                            <div class="subtask-text ${s.done ? 'done' : ''}">${s.text}</div>
+                            <button class="subtask-del" onclick="deleteSubtask(${t.id}, ${idx})">✕</button>
+                        </div>
+                    `;
+                });
+                subtasksHtml += `<div class="subtask-progress">Выполнено: ${doneSubtasks} из ${totalSubtasks}</div>`;
+                subtasksHtml += '</div>';
+            }
+            
+            let actionsHtml = '';
+            if (isDone) {
+                actionsHtml = `
                     <div class="planner-actions">
-                        <button class="btn-done" onclick="completeTask(${t.id})">✓ Выполнено</button>
+                        <button class="btn-return" onclick="returnTask(${t.id})">↩️ Вернуть в активные</button>
+                        <button class="btn-cancel" onclick="deleteTask(${t.id})">✕ Удалить</button>
+                    </div>
+                `;
+            } else {
+                actionsHtml = `
+                    <div class="planner-actions">
+                        <button class="btn-done" onclick="completeTask(${t.id})" ${totalSubtasks > 0 && !allSubtasksDone ? 'disabled style="opacity:0.5"' : ''}>✓ Выполнено</button>
                         <button class="btn-cancel" onclick="deleteTask(${t.id})">✕ Отменить</button>
                     </div>
                 `;
-                activeList.appendChild(div);
-            });
+            }
             
-            done.forEach(t => {
-                const div = document.createElement('div');
-                div.className = 'planner-card done';
-                const dateStr = t.date ? new Date(t.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : 'Без срока';
-                div.innerHTML = `
-                    <div class="planner-header">
-                        <div class="planner-title">${t.title}</div>
-                        <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
-                    </div>
-                    <div class="planner-meta">Срок: ${dateStr}</div>
-                `;
-                doneList.appendChild(div);
-            });
+            div.innerHTML = `
+                <div class="planner-header">
+                    <div class="planner-title">${t.title}</div>
+                    <div class="planner-amount">+${t.amount.toLocaleString('ru-RU')} ₽</div>
+                </div>
+                <div class="planner-meta">Срок: ${dateStr}${timeStr}</div>
+                ${subtasksHtml}
+                <div class="subtask-add">
+                    <input type="text" id="subtaskInput_${t.id}" placeholder="Новый подпункт..." onkeypress="if(event.key==='Enter') addSubtask(${t.id})">
+                    <button onclick="addSubtask(${t.id})">+</button>
+                </div>
+                ${actionsHtml}
+            `;
+            container.appendChild(div);
+        }
+
+        function addSubtask(taskId) {
+            const input = document.getElementById(`subtaskInput_${taskId}`);
+            const text = input.value.trim();
+            if (!text) return;
+            const task = data.planner.find(t => t.id === taskId);
+            if (!task) return;
+            if (!task.subtasks) task.subtasks = [];
+            task.subtasks.push({ text, done: false });
+            input.value = '';
+            saveLocal();
+            sendToServer('update_planner', { task });
+            renderPlanner();
+        }
+
+        function toggleSubtask(taskId, idx) {
+            const task = data.planner.find(t => t.id === taskId);
+            if (!task || !task.subtasks || !task.subtasks[idx]) return;
+            task.subtasks[idx].done = !task.subtasks[idx].done;
+            saveLocal();
+            sendToServer('update_planner', { task });
+            renderPlanner();
+        }
+
+        function deleteSubtask(taskId, idx) {
+            const task = data.planner.find(t => t.id === taskId);
+            if (!task || !task.subtasks) return;
+            task.subtasks.splice(idx, 1);
+            saveLocal();
+            sendToServer('update_planner', { task });
+            renderPlanner();
         }
 
         function completeTask(id) {
             const task = data.planner.find(t => t.id === id);
             if (!task) return;
+            
+            // Проверяем, что все подпункты выполнены
+            const subtasks = task.subtasks || [];
+            if (subtasks.length > 0 && !subtasks.every(s => s.done)) {
+                tg.showAlert('Сначала выполните все подпункты!');
+                return;
+            }
+            
             task.done = true;
             
             const newRecord = {
@@ -897,6 +995,15 @@
             render();
         }
 
+        function returnTask(id) {
+            const task = data.planner.find(t => t.id === id);
+            if (!task) return;
+            task.done = false;
+            saveLocal();
+            sendToServer('uncomplete_planner', { taskId: id });
+            renderPlanner();
+        }
+
         function deleteTask(id) {
             data.planner = data.planner.filter(t => t.id !== id);
             saveLocal();
@@ -904,6 +1011,7 @@
             renderPlanner();
         }
 
+        // ===== ГРАФИКИ =====
         function setChartMode(mode) {
             chartMode = mode;
             document.getElementById('chartMonthBtn').classList.toggle('active', mode === 'month');
@@ -1057,7 +1165,6 @@
                     ctx.fillText('■ ' + l, pad.left + j * 65, 12);
                 });
             } else if (chartType === 'products') {
-                // Топ товаров по КОЛИЧЕСТВУ проданных единиц
                 const productMap = {};
                 data.records.forEach(r => {
                     if (r.type === 'income' && r.product) {
